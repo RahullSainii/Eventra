@@ -70,3 +70,22 @@ def test_duplicate_registration_with_different_casing_preserves_account(database
         after = connection.execute(lookup, (email,)).fetchall()
     assert after == original
     assert duplicate.status_code == 409, duplicate.text
+
+
+def test_public_registration_with_admin_role_creates_regular_user(database_url):
+    email = f"reader-{uuid4().hex}@example.com"
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/auth/register",
+            json={"email": email, "password": "Example-only-passphrase1!", "role": "admin"},
+        )
+    assert response.status_code == 201, response.text
+
+    with psycopg.connect(database_url, connect_timeout=5) as connection:
+        row = connection.execute(
+            "SELECT id, role FROM users WHERE email = %s", (email,)
+        ).fetchone()
+    assert row is not None
+    account_id, stored_role = row
+    assert str(account_id) == response.json()["id"]
+    assert stored_role == "user"
