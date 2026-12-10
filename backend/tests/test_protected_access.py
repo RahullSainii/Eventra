@@ -1,4 +1,9 @@
-from uuid import uuid4
+import os
+from uuid import UUID, uuid4
+
+import jwt
+import psycopg
+import pytest
 
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
@@ -39,3 +44,66 @@ def test_valid_login_token_grants_access_and_resolves_registered_user():
 
     assert response.status_code == 200, response.text
     assert response.json() == {"id": registered.json()["id"], "email": credentials["email"]}
+
+
+@pytest.fixture
+def login_token(database_url):
+    credentials = {"email": "token-regression@example.com", "password": "Example-passphrase1!"}
+    with TestClient(app) as client:
+        registered = client.post("/api/auth/register", json=credentials)
+        assert registered.status_code == 201, registered.text
+        account_id = UUID(registered.json()["id"])
+        try:
+            login = client.post("/api/auth/login", json=credentials)
+            assert login.status_code == 200
+            yield account_id, login.json()["access_token"]
+        finally:
+            with psycopg.connect(database_url) as connection:
+                connection.execute("DELETE FROM users WHERE id = %s", (account_id,))
+
+
+def assert_token_is_rejected(token):
+    with TestClient(protected_app, raise_server_exceptions=False) as client:
+        response = client.get("/protected", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 401, response.text
+    assert response.json() == {"detail": "Invalid access token."}
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+
+
+def test_rejects_malformed_token():
+    assert_token_is_rejected("not-a-jwt")
+
+
+@pytest.mark.parametrize(
+    ("claim_changes", "omit_subject", "wrong_key"),
+    [
+        pytest.param({"iat": 1, "exp": 901}, False, False, id="expired"),
+        pytest.param({}, False, True, id="wrong-signature"),
+        pytest.param({"iss": "different-issuer"}, False, False, id="wrong-issuer"),
+        pytest.param({"aud": "different-api"}, False, False, id="wrong-audience"),
+        pytest.param({}, True, False, id="missing-subject"),
+        pytest.param({"sub": "invalid-uuid"}, False, False, id="invalid-subject"),
+    ],
+)
+def test_rejects_invalid_signed_token(login_token, claim_changes, omit_subject, wrong_key):
+    _, token = login_token
+    key = os.environ["JWT_SECRET"]
+    claims = jwt.decode(token, key, algorithms=["HS256"], audience="event-ticket-api")
+    claims.update(claim_changes)
+    if omit_subject:
+        del claims["sub"]
+    signing_key = "incorrect-test-signing-key-of-at-least-32-bytes" if wrong_key else key
+    assert_token_is_rejected(jwt.encode(claims, signing_key, algorithm="HS256"))
+
+
+def test_rejects_previously_valid_token_after_account_deletion(login_token, database_url):
+    account_id, token = login_token
+    with TestClient(protected_app) as client:
+        response = client.get("/protected", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200
+    assert response.json()["id"] == str(account_id)
+
+    with psycopg.connect(database_url) as connection:
+        deleted = connection.execute("DELETE FROM users WHERE id = %s", (account_id,))
+        assert deleted.rowcount == 1
+    assert_token_is_rejected(token)
