@@ -28,3 +28,12 @@ def get_current_user(
     if account is None:
         raise unauthorized
     return account
+
+
+def require_admin(account=Depends(get_current_user)):
+    if account.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator access required.",
+        )
+    return account
