@@ -107,3 +107,24 @@ def test_rejects_previously_valid_token_after_account_deletion(login_token, data
         deleted = connection.execute("DELETE FROM users WHERE id = %s", (account_id,))
         assert deleted.rowcount == 1
     assert_token_is_rejected(token)
+
+
+def test_authenticated_customer_is_forbidden_from_admin_route(login_token):
+    account_id, token = login_token
+    headers = {"Authorization": f"Bearer {token}"}
+    with TestClient(protected_app) as client:
+        authenticated = client.get("/protected", headers=headers)
+    assert authenticated.status_code == 200
+    assert authenticated.json()["id"] == str(account_id)
+
+    from backend.auth import require_admin
+
+    admin_app = FastAPI()
+
+    @admin_app.get("/admin", dependencies=[Depends(require_admin)])
+    def admin_only():
+        return {"message": "Admin access granted"}
+
+    with TestClient(admin_app) as client:
+        response = client.get("/admin", headers=headers)
+    assert response.status_code == 403, response.text
