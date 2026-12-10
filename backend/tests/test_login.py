@@ -1,0 +1,22 @@
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+
+from backend.main import app
+
+
+def test_registered_user_can_log_in_and_receive_an_access_token():
+    credentials = {
+        "email": f"reader-{uuid4().hex}@example.com",
+        "password": "Example-only-passphrase1!",
+    }
+    with TestClient(app) as client:
+        registered = client.post("/api/auth/register", json=credentials)
+        assert registered.status_code == 201, registered.text
+
+        response = client.post("/api/auth/login", json=credentials)
+
+    assert response.status_code == 200, response.text
+    token = response.json()["access_token"]
+    assert isinstance(token, str)
+    assert token.strip()
