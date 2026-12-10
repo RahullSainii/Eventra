@@ -1,13 +1,11 @@
-import os
-from datetime import datetime, timedelta, timezone
 from secrets import token_urlsafe
 
-import jwt
 from argon2.exceptions import VerifyMismatchError
 from sqlalchemy import select
 
 from backend.database import get_engine, users
 from backend.registration import password_hasher
+from backend.tokens import issue_access_token
 
 
 # Keep password verification work comparable for unknown and registered emails.
@@ -27,18 +25,4 @@ def authenticate(email: str, password: str) -> str | None:
     if account is None:
         return None
 
-    signing_key = os.environ["JWT_SECRET"]
-    if len(signing_key.encode("utf-8")) < 32:
-        raise RuntimeError("JWT_SECRET must contain at least 32 bytes")
-    now = datetime.now(timezone.utc)
-    return jwt.encode(
-        {
-            "sub": str(account.id),
-            "iss": "event-ticket-booking",
-            "aud": "event-ticket-api",
-            "iat": now,
-            "exp": now + timedelta(minutes=15),
-        },
-        signing_key,
-        algorithm="HS256",
-    )
+    return issue_access_token(account.id)
