@@ -3,27 +3,18 @@ from decimal import Decimal
 from uuid import uuid4
 
 import psycopg
+import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import app
 
 
-def test_authenticated_admin_can_create_event(database_url):
+@pytest.fixture
+def admin_client(database_url):
     credentials = {
         "email": f"organizer-{uuid4().hex}@example.com",
         "password": "Example-only-passphrase1!",
     }
-    starts_at = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=30)
-    event = {
-        "event_code": f"CONF-{uuid4().hex[:12].upper()}",
-        "name": "Software Craft Conference",
-        "venue": "City Hall",
-        "category": "conference",
-        "starts_at": starts_at.isoformat(),
-        "ticket_price": "49.95",
-        "seats_available": 80,
-    }
-
     with TestClient(app) as client:
         registered = client.post("/api/auth/register", json=credentials)
         assert registered.status_code == 201, registered.text
@@ -34,9 +25,27 @@ def test_authenticated_admin_can_create_event(database_url):
             assert promoted.rowcount == 1
         login = client.post("/api/auth/login", json=credentials)
         assert login.status_code == 200
-        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+        client.headers["Authorization"] = f"Bearer {login.json()['access_token']}"
+        yield client
 
-        response = client.post("/api/events", json=event, headers=headers)
+
+@pytest.fixture
+def event():
+    starts_at = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=30)
+    return {
+        "event_code": f"CONF-{uuid4().hex[:12].upper()}",
+        "name": "Software Craft Conference",
+        "venue": "City Hall",
+        "category": "conference",
+        "starts_at": starts_at.isoformat(),
+        "ticket_price": "49.95",
+        "seats_available": 80,
+    }
+
+
+def test_authenticated_admin_can_create_event(database_url, admin_client, event):
+    starts_at = datetime.fromisoformat(event["starts_at"])
+    response = admin_client.post("/api/events", json=event)
 
     assert response.status_code == 201, response.text
     created = response.json()
@@ -56,3 +65,31 @@ def test_authenticated_admin_can_create_event(database_url):
         event["event_code"], event["name"], event["venue"], event["category"],
         starts_at, Decimal(event["ticket_price"]), event["seats_available"],
     )
+
+
+def test_duplicate_event_code_with_different_casing_preserves_original(database_url, admin_client, event):
+    created = admin_client.post("/api/events", json=event)
+    assert created.status_code == 201, created.text
+
+    lookup = "SELECT * FROM events WHERE lower(event_code) = lower(%s)"
+    with psycopg.connect(database_url, row_factory=psycopg.rows.dict_row) as connection:
+        original = connection.execute(lookup, (event["event_code"],)).fetchall()
+    assert len(original) == 1
+    assert str(original[0]["id"]) == created.json()["id"]
+
+    duplicate = {
+        "event_code": event["event_code"].lower(),
+        "name": "Evening Concert",
+        "venue": "Town Theatre",
+        "category": "concert",
+        "starts_at": (datetime.fromisoformat(event["starts_at"]) + timedelta(days=1)).isoformat(),
+        "ticket_price": "25.00",
+        "seats_available": 20,
+    }
+    rejected = admin_client.post("/api/events", json=duplicate)
+    assert rejected.status_code == 409, rejected.text
+    assert rejected.json()["detail"] == "Event code already exists."
+
+    with psycopg.connect(database_url, row_factory=psycopg.rows.dict_row) as connection:
+        after = connection.execute(lookup, (event["event_code"],)).fetchall()
+    assert after == original
