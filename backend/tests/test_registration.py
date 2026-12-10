@@ -53,3 +53,28 @@ def test_registration_persists_account_with_hashed_password(database_url):
     assert password_hash != password
     assert extract_parameters(password_hash).type == Type.ID
     assert PasswordHasher().verify(password_hash, password)
+
+
+def test_duplicate_registration_with_different_casing_preserves_account(database_url):
+    email = f"reader-{uuid4().hex}@example.com"
+    lookup = "SELECT id, email, password_hash, role FROM users WHERE lower(email) = %s"
+
+    with TestClient(app, raise_server_exceptions=False) as client:
+        created = client.post(
+            "/api/auth/register", json={"email": email, "password": "Original-passphrase1!"}
+        )
+        assert created.status_code == 201, created.text
+        with psycopg.connect(database_url, connect_timeout=5) as connection:
+            original = connection.execute(lookup, (email,)).fetchall()
+        assert len(original) == 1
+        assert str(original[0][0]) == created.json()["id"]
+
+        duplicate = client.post(
+            "/api/auth/register",
+            json={"email": email.upper(), "password": "Different-passphrase2!"},
+        )
+
+    with psycopg.connect(database_url, connect_timeout=5) as connection:
+        after = connection.execute(lookup, (email,)).fetchall()
+    assert after == original
+    assert duplicate.status_code == 409, duplicate.text
