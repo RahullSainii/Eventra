@@ -93,3 +93,28 @@ def test_duplicate_event_code_with_different_casing_preserves_original(database_
     with psycopg.connect(database_url, row_factory=psycopg.rows.dict_row) as connection:
         after = connection.execute(lookup, (event["event_code"],)).fetchall()
     assert after == original
+
+
+def test_authenticated_customer_cannot_create_event(database_url, event):
+    credentials = {
+        "email": f"customer-{uuid4().hex}@example.com",
+        "password": "Example-only-passphrase1!",
+    }
+    with TestClient(app) as client:
+        registered = client.post("/api/auth/register", json=credentials)
+        assert registered.status_code == 201, registered.text
+        login = client.post("/api/auth/login", json=credentials)
+        assert login.status_code == 200
+
+        response = client.post(
+            "/api/events",
+            headers={"Authorization": f"Bearer {login.json()['access_token']}"},
+            json=event,
+        )
+
+    assert response.status_code == 403, response.text
+    with psycopg.connect(database_url) as connection:
+        stored = connection.execute(
+            "SELECT id FROM events WHERE lower(event_code) = lower(%s)", (event["event_code"],)
+        ).fetchone()
+    assert stored is None
