@@ -113,8 +113,20 @@ def test_authenticated_customer_cannot_create_event(database_url, event):
         )
 
     assert response.status_code == 403, response.text
+    assert_no_event_with_code(database_url, event["event_code"])
+
+
+def test_create_event_without_bearer_token_returns_unauthorized(database_url, event):
+    with TestClient(app) as client:
+        response = client.post("/api/events", json=event)
+
+    assert response.status_code == 401, response.text
+    assert_no_event_with_code(database_url, event["event_code"])
+
+
+def assert_no_event_with_code(database_url, event_code):
     with psycopg.connect(database_url) as connection:
         stored = connection.execute(
-            "SELECT id FROM events WHERE lower(event_code) = lower(%s)", (event["event_code"],)
+            "SELECT id FROM events WHERE lower(event_code) = lower(%s)", (event_code,)
         ).fetchone()
     assert stored is None
