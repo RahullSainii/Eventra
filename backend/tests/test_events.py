@@ -45,3 +45,14 @@ def test_authenticated_admin_can_create_event(database_url):
         assert created[field] == event[field]
     assert datetime.fromisoformat(created["starts_at"]) == starts_at
     assert Decimal(str(created["ticket_price"])) == Decimal(event["ticket_price"])
+
+    with psycopg.connect(database_url) as connection:
+        stored = connection.execute(
+            "SELECT event_code, name, venue, category, starts_at, ticket_price, seats_available "
+            "FROM events WHERE id = %s",
+            (created["id"],),
+        ).fetchone()
+    assert stored == (
+        event["event_code"], event["name"], event["venue"], event["category"],
+        starts_at, Decimal(event["ticket_price"]), event["seats_available"],
+    )
