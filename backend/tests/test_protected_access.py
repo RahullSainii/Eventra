@@ -8,7 +8,7 @@ import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
-from backend.auth import get_current_user
+from backend.auth import get_current_user, require_admin
 from backend.main import app
 
 
@@ -18,6 +18,11 @@ protected_app = FastAPI()
 @protected_app.get("/protected")
 def protected(user=Depends(get_current_user)):
     return {"id": str(user.id), "email": user.email}
+
+
+@protected_app.get("/admin", dependencies=[Depends(require_admin)])
+def admin_only():
+    return {"message": "Admin access granted"}
 
 
 def test_protected_route_requires_a_bearer_token():
@@ -117,14 +122,24 @@ def test_authenticated_customer_is_forbidden_from_admin_route(login_token):
     assert authenticated.status_code == 200
     assert authenticated.json()["id"] == str(account_id)
 
-    from backend.auth import require_admin
-
-    admin_app = FastAPI()
-
-    @admin_app.get("/admin", dependencies=[Depends(require_admin)])
-    def admin_only():
-        return {"message": "Admin access granted"}
-
-    with TestClient(admin_app) as client:
+    with TestClient(protected_app) as client:
         response = client.get("/admin", headers=headers)
     assert response.status_code == 403, response.text
+
+
+def test_existing_token_grants_admin_access_after_promotion(login_token, database_url):
+    account_id, token = login_token
+    headers = {"Authorization": f"Bearer {token}"}
+    with TestClient(protected_app) as client:
+        before = client.get("/admin", headers=headers)
+        assert before.status_code == 403, before.text
+
+        with psycopg.connect(database_url) as connection:
+            promoted = connection.execute(
+                "UPDATE users SET role = 'admin' WHERE id = %s AND role = 'user'",
+                (account_id,),
+            )
+            assert promoted.rowcount == 1
+
+        after = client.get("/admin", headers=headers)
+        assert after.status_code == 200, after.text
