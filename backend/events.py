@@ -4,9 +4,11 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
+from psycopg.errors import UniqueViolation
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 
 from backend.auth import get_current_user, require_admin
 from backend.database import events, get_engine
@@ -16,13 +18,20 @@ router = APIRouter(prefix="/api/events")
 NonBlankText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
-class EventCreate(BaseModel):
+class EventDetails(BaseModel):
     event_code: Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, min_length=1)]
     name: NonBlankText
     venue: NonBlankText
     category: NonBlankText
     starts_at: AwareDatetime
     ticket_price: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+
+
+class EventUpdate(EventDetails):
+    model_config = ConfigDict(extra="forbid")
+
+
+class EventCreate(EventDetails):
     seats_available: int = Field(strict=True, ge=0, le=2_147_483_647)
 
 
@@ -105,3 +114,24 @@ def create_event(event: EventCreate) -> EventResponse:
         if row is None:
             raise HTTPException(status.HTTP_409_CONFLICT, detail="Event code already exists.")
         return EventResponse.model_validate(row)
+
+
+@router.put("/{event_id}", dependencies=[Depends(require_admin)])
+def update_event(event_id: UUID, event: EventUpdate) -> EventResponse:
+    statement = (
+        events.update()
+        .where(events.c.id == event_id)
+        .values(**event.model_dump())
+        .returning(*events.c)
+    )
+    try:
+        with get_engine().begin() as connection:
+            row = connection.execute(statement).mappings().one_or_none()
+            if row is None:
+                raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Event not found.")
+            return EventResponse.model_validate(row)
+    except IntegrityError as error:
+        cause = error.orig
+        if isinstance(cause, UniqueViolation) and cause.diag.constraint_name == "events_event_code_key":
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="Event code already exists.") from error
+        raise

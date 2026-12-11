@@ -261,6 +261,7 @@ def test_update_event_unknown_id_returns_404(database_url, admin_client, updated
     missing_id = uuid4()
     response = admin_client.put(f"/api/events/{missing_id}", json=updated_details)
     assert response.status_code == 404, response.text
+    assert response.json() == {"detail": "Event not found."}
     assert stored_event(database_url, missing_id) is None
 
 
