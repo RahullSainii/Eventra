@@ -186,3 +186,25 @@ def test_customer_searches_upcoming_events_by_one_case_insensitive_partial_field
 
     assert response.status_code == 200, response.text
     assert [item["event_code"] for item in response.json()] == [code]
+
+
+def test_customer_searches_upcoming_events_by_exact_case_insensitive_category(
+    admin_client, customer_client, event
+):
+    code = event["event_code"]
+    category = f"Theatre-{uuid4().hex}"
+    matching = {**event, "category": category}
+    longer_category = {**event, "event_code": f"{code}-LAB", "category": f"{category} Lab"}
+    past = {
+        **matching,
+        "event_code": f"{code}-PAST",
+        "starts_at": (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
+    }
+    for payload in (matching, longer_category, past):
+        created = admin_client.post("/api/events", json=payload)
+        assert created.status_code == 201, created.text
+
+    response = customer_client.get("/api/events/search", params={"category": category.upper()})
+
+    assert response.status_code == 200, response.text
+    assert [item["event_code"] for item in response.json()] == [code]
