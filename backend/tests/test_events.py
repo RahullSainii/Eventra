@@ -276,6 +276,37 @@ def test_my_bookings_requires_authentication():
     assert response.status_code == 401, response.text
 
 
+def test_my_bookings_orders_past_event_history_including_cancelled_rows(
+    database_url, customer_client, existing_event
+):
+    event_id = existing_event["id"]
+    ids = []
+    for _ in range(3):
+        booked = customer_client.post(f"/api/events/{event_id}/book", json={"tickets": 1})
+        assert booked.status_code == 201, booked.text
+        ids.append(booked.json()["id"])
+
+    # Seed historical states and an exact timestamp tie independently of cancellation.
+    with psycopg.connect(database_url) as connection:
+        connection.execute(
+            "UPDATE bookings SET booked_at = now() - interval '3 days' WHERE event_id = %s",
+            (event_id,),
+        )
+        connection.execute(
+            "UPDATE bookings SET booked_at = now() - interval '2 days', status = 'cancelled' "
+            "WHERE id = %s", (ids[0],),
+        )
+        connection.execute(
+            "UPDATE events SET starts_at = now() - interval '1 day' WHERE id = %s", (event_id,),
+        )
+
+    response = customer_client.get("/api/bookings/me")
+    assert response.status_code == 200, response.text
+    rows = response.json()
+    assert [row["id"] for row in rows] == [ids[0], *sorted(ids[1:], reverse=True)]
+    assert [row["status"] for row in rows] == ["cancelled", "confirmed", "confirmed"]
+
+
 def test_book_two_tickets_persists_confirmed_booking_and_reduces_availability(
     database_url, existing_event, customer_client, customer_email
 ):

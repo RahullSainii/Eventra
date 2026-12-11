@@ -17,14 +17,55 @@ class BookingRequest(BaseModel):
     tickets: int = Field(strict=True, gt=0, le=2_147_483_647)
 
 
-class BookingResponse(BaseModel):
+class BookingDetails(BaseModel):
     id: UUID
-    event_id: UUID
-    user_id: UUID
     tickets: int
     total_price: Decimal
     booked_at: AwareDatetime
     status: str
+
+
+class BookingResponse(BookingDetails):
+    event_id: UUID
+    user_id: UUID
+
+
+class BookedEvent(BaseModel):
+    id: UUID
+    event_code: str
+    name: str
+    venue: str
+    starts_at: AwareDatetime
+
+
+class BookingHistoryEntry(BookingDetails):
+    event: BookedEvent
+
+
+@router.get("/api/bookings/me")
+def my_bookings(account=Depends(get_current_user)) -> list[BookingHistoryEntry]:
+    statement = (
+        select(
+            bookings.c.id, bookings.c.tickets, bookings.c.total_price,
+            bookings.c.booked_at, bookings.c.status, events.c.id.label("event_id"),
+            events.c.event_code, events.c.name, events.c.venue, events.c.starts_at,
+        )
+        .select_from(bookings.join(events, bookings.c.event_id == events.c.id))
+        .where(bookings.c.user_id == account.id)
+        .order_by(bookings.c.booked_at.desc(), bookings.c.id.desc())
+    )
+    with get_engine().connect() as connection:
+        return [
+            BookingHistoryEntry(
+                id=row.id, tickets=row.tickets, total_price=row.total_price,
+                booked_at=row.booked_at, status=row.status,
+                event=BookedEvent(
+                    id=row.event_id, event_code=row.event_code, name=row.name,
+                    venue=row.venue, starts_at=row.starts_at,
+                ),
+            )
+            for row in connection.execute(statement)
+        ]
 
 
 @router.post("/api/events/{event_id}/book", status_code=status.HTTP_201_CREATED)
