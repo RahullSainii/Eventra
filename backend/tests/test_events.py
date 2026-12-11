@@ -238,6 +238,101 @@ def test_book_two_tickets_persists_confirmed_booking_and_reduces_availability(
     assert isinstance(booked_at, datetime) and booked_at.utcoffset() is not None
 
 
+def assert_booking_rejected_without_write(database_url, client, event, payload, expected_status):
+    event_id = event["id"]
+    response = client.post(f"/api/events/{event_id}/book", json=payload)
+    with psycopg.connect(database_url) as connection:
+        state = connection.execute(
+            "SELECT seats_available, (SELECT count(*) FROM bookings WHERE event_id = events.id) "
+            "FROM events WHERE id = %s", (event_id,)
+        ).fetchone()
+    assert state == (event["seats_available"], 0)
+    assert response.status_code == expected_status, response.text
+    return response
+
+
+@pytest.mark.parametrize("quantity", [0, -1, 1.5, True, "2"],
+                         ids=["zero", "negative", "fractional", "boolean", "string"])
+def test_booking_rejects_invalid_ticket_quantity(database_url, customer_client, existing_event, quantity):
+    response = assert_booking_rejected_without_write(
+        database_url, customer_client, existing_event, {"tickets": quantity}, 422
+    )
+    assert any(error["loc"] == ["body", "tickets"] for error in response.json()["detail"])
+
+
+def test_booking_rejects_client_supplied_owner(database_url, customer_client, existing_event):
+    response = assert_booking_rejected_without_write(
+        database_url, customer_client, existing_event, {"tickets": 1, "user_id": str(uuid4())}, 422
+    )
+    assert any(error["loc"] == ["body", "user_id"] for error in response.json()["detail"])
+
+
+def test_booking_requires_authentication(database_url, existing_event):
+    with TestClient(app) as anonymous:
+        assert_booking_rejected_without_write(database_url, anonymous, existing_event, {"tickets": 1}, 401)
+
+
+def test_booking_nonexistent_event_returns_404(customer_client):
+    response = customer_client.post(f"/api/events/{uuid4()}/book", json={"tickets": 1})
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Event not found."}
+
+
+@pytest.mark.parametrize(
+    ("days_from_now", "available", "requested", "detail"),
+    [
+        (-1, 5, 1, "Event has already started."),
+        (1, 2, 3, "Not enough seats available."),
+        (1, 0, 1, "Not enough seats available."),
+    ],
+    ids=["started", "over-capacity", "sold-out"],
+)
+def test_booking_rejects_ineligible_event(
+    database_url, admin_client, customer_client, event, days_from_now, available, requested, detail
+):
+    starts_at = datetime.now(timezone.utc) + timedelta(days=days_from_now)
+    created = admin_client.post(
+        "/api/events", json={**event, "starts_at": starts_at.isoformat(), "seats_available": available}
+    )
+    assert created.status_code == 201, created.text
+    response = assert_booking_rejected_without_write(
+        database_url, customer_client, created.json(), {"tickets": requested}, 409
+    )
+    assert response.json()["detail"] == detail
+
+
+def test_booking_exactly_remaining_tickets(database_url, customer_client, existing_event):
+    event_id = existing_event["id"]
+    remaining = existing_event["seats_available"]
+    response = customer_client.post(f"/api/events/{event_id}/book", json={"tickets": remaining})
+    assert response.status_code == 201, response.text
+    with psycopg.connect(database_url) as connection:
+        rows = connection.execute(
+            "SELECT e.seats_available, b.tickets, b.status FROM events e "
+            "JOIN bookings b ON b.event_id = e.id WHERE e.id = %s", (event_id,)
+        ).fetchall()
+    assert rows == [(0, remaining, "confirmed")]
+
+
+def test_booking_total_survives_event_price_update(database_url, admin_client, customer_client, existing_event, event):
+    event_id = existing_event["id"]
+    original_total = Decimal(event["ticket_price"]) * 2
+    booked = customer_client.post(f"/api/events/{event_id}/book", json={"tickets": 2})
+    assert booked.status_code == 201, booked.text
+    assert Decimal(booked.json()["total_price"]) == original_total
+
+    details = {key: value for key, value in event.items() if key != "seats_available"}
+    updated = admin_client.put(f"/api/events/{event_id}", json={**details, "ticket_price": "75.25"})
+    assert updated.status_code == 200, updated.text
+    with psycopg.connect(database_url) as connection:
+        prices = connection.execute(
+            "SELECT e.ticket_price, b.total_price FROM bookings b "
+            "JOIN events e ON e.id = b.event_id WHERE b.id = %s AND e.id = %s",
+            (booked.json()["id"], event_id),
+        ).fetchone()
+    assert prices == (Decimal("75.25"), original_total)
+
+
 @pytest.mark.parametrize("initial", [2, 0], ids=["increment", "reopen-sold-out"])
 def test_add_seats_increases_availability(database_url, admin_client, event, initial):
     created = admin_client.post("/api/events", json={**event, "seats_available": initial})
