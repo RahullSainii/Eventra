@@ -152,3 +152,14 @@ def test_customer_sees_upcoming_events_including_sold_out_but_excludes_past_even
     assert code in listed
     assert listed[sold_out["event_code"]]["seats_available"] == 0
     assert past["event_code"] not in listed
+
+
+def test_list_events_without_bearer_token_returns_only_authentication_error(admin_client, event):
+    created = admin_client.post("/api/events", json=event)
+    assert created.status_code == 201, created.text
+
+    with TestClient(app) as anonymous_client:
+        response = anonymous_client.get("/api/events")
+
+    assert response.status_code == 401, response.text
+    assert response.json() == {"detail": "Not authenticated"}
