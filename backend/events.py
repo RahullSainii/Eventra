@@ -1,3 +1,4 @@
+from datetime import date, datetime, time, timezone
 from decimal import Decimal
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -30,7 +31,12 @@ class EventResponse(EventCreate):
 
 
 def _upcoming_events(
-    *, name: str | None = None, venue: str | None = None, category: str | None = None
+    *,
+    name: str | None = None,
+    venue: str | None = None,
+    category: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
 ) -> list[EventResponse]:
     statement = (
         select(events)
@@ -43,6 +49,12 @@ def _upcoming_events(
         statement = statement.where(events.c.venue.icontains(venue, autoescape=True))
     if category is not None:
         statement = statement.where(func.lower(events.c.category) == func.lower(category))
+    if date_from is not None:
+        start = datetime.combine(date_from, time.min, tzinfo=timezone.utc)
+        statement = statement.where(events.c.starts_at >= start)
+    if date_to is not None:
+        end = datetime.combine(date_to, time.max, tzinfo=timezone.utc)
+        statement = statement.where(events.c.starts_at <= end)
     with get_engine().connect() as connection:
         return [EventResponse.model_validate(row) for row in connection.execute(statement).mappings()]
 
@@ -54,11 +66,17 @@ def list_upcoming_events() -> list[EventResponse]:
 
 @router.get("/search", dependencies=[Depends(get_current_user)])
 def search_events(
-    name: str | None = None, venue: str | None = None, category: str | None = None
+    name: str | None = None,
+    venue: str | None = None,
+    category: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
 ) -> list[EventResponse]:
-    if name is None and venue is None and category is None:
-        raise HTTPException(422, detail="Supply a name, venue, or category to search.")
-    return _upcoming_events(name=name, venue=venue, category=category)
+    if all(value is None for value in (name, venue, category, date_from, date_to)):
+        raise HTTPException(422, detail="Supply at least one search filter.")
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise HTTPException(422, detail="date_from must be on or before date_to.")
+    return _upcoming_events(name=name, venue=venue, category=category, date_from=date_from, date_to=date_to)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
