@@ -4,11 +4,11 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from psycopg.errors import UniqueViolation
+from psycopg.errors import NumericValueOutOfRange, UniqueViolation
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError
 
 from backend.auth import get_current_user, require_admin
 from backend.database import events, get_engine
@@ -37,6 +37,10 @@ class EventCreate(EventDetails):
 
 class EventResponse(EventCreate):
     id: UUID
+
+
+class SeatAddition(BaseModel):
+    seats: int = Field(strict=True, gt=0, le=2_147_483_647)
 
 
 def _upcoming_events(
@@ -134,4 +138,24 @@ def update_event(event_id: UUID, event: EventUpdate) -> EventResponse:
         cause = error.orig
         if isinstance(cause, UniqueViolation) and cause.diag.constraint_name == "events_event_code_key":
             raise HTTPException(status.HTTP_409_CONFLICT, detail="Event code already exists.") from error
+        raise
+
+
+@router.post("/{event_id}/add-seats", dependencies=[Depends(require_admin)])
+def add_seats(event_id: UUID, addition: SeatAddition) -> EventResponse:
+    statement = (
+        events.update()
+        .where(events.c.id == event_id)
+        .values(seats_available=events.c.seats_available + addition.seats)
+        .returning(*events.c)
+    )
+    try:
+        with get_engine().begin() as connection:
+            row = connection.execute(statement).mappings().one_or_none()
+            if row is None:
+                raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Event not found.")
+            return EventResponse.model_validate(row)
+    except DataError as error:
+        if isinstance(error.orig, NumericValueOutOfRange):
+            raise HTTPException(422, detail="Resulting seat count exceeds the supported limit.") from error
         raise
