@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, SecretStr
 
+from backend.bookings import router as bookings_router
 from backend.events import router as events_router
 from backend.login import authenticate
 from backend.registration import create_account
@@ -8,6 +9,7 @@ from backend.registration import create_account
 
 app = FastAPI()
 app.include_router(events_router)
+app.include_router(bookings_router)
 
 
 class Credentials(BaseModel):

@@ -30,6 +30,21 @@ events = sa.Table(
     sa.CheckConstraint("seats_available >= 0", name="ck_events_seats_nonnegative"),
 )
 
+bookings = sa.Table(
+    "bookings",
+    metadata,
+    sa.Column("id", sa.Uuid, primary_key=True),
+    sa.Column("user_id", sa.Uuid, sa.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False),
+    sa.Column("event_id", sa.Uuid, sa.ForeignKey("events.id", ondelete="RESTRICT"), nullable=False),
+    sa.Column("tickets", sa.Integer, nullable=False),
+    sa.Column("total_price", sa.Numeric(22, 2), nullable=False),
+    sa.Column("booked_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("status", sa.Text, nullable=False),
+    sa.CheckConstraint("tickets > 0", name="ck_bookings_tickets_positive"),
+    sa.CheckConstraint("total_price >= 0", name="ck_bookings_total_nonnegative"),
+    sa.CheckConstraint("status IN ('confirmed', 'cancelled')", name="ck_bookings_status"),
+)
+
 
 @lru_cache(maxsize=1)
 def get_engine():
