@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
@@ -100,8 +101,8 @@ def customer_email():
     return f"customer-{uuid4().hex}@example.com"
 
 
-@pytest.fixture
-def customer_client(customer_email):
+@contextmanager
+def signed_in_customer(customer_email):
     credentials = {
         "email": customer_email,
         "password": "Example-only-passphrase1!",
@@ -113,6 +114,12 @@ def customer_client(customer_email):
         assert login.status_code == 200
 
         client.headers["Authorization"] = f"Bearer {login.json()['access_token']}"
+        yield client
+
+
+@pytest.fixture
+def customer_client(customer_email):
+    with signed_in_customer(customer_email) as client:
         yield client
 
 
@@ -209,6 +216,64 @@ def updated_details(event):
 def stored_event(database_url, event_id):
     with psycopg.connect(database_url, row_factory=psycopg.rows.dict_row) as connection:
         return connection.execute("SELECT * FROM events WHERE id = %s", (event_id,)).fetchone()
+
+
+def test_my_bookings_lists_all_and_only_the_customers_bookings(customer_client, existing_event):
+    path = f"/api/events/{existing_event['id']}/book"
+    own = {}
+    for tickets in (1, 2):
+        booked = customer_client.post(path, json={"tickets": tickets})
+        assert booked.status_code == 201, booked.text
+        own[booked.json()["id"]] = booked.json()
+    with signed_in_customer(f"other-{uuid4().hex}@example.com") as other:
+        other_booking = other.post(path, json={"tickets": 3})
+        assert other_booking.status_code == 201, other_booking.text
+
+    response = customer_client.get("/api/bookings/me")
+    assert response.status_code == 200, response.text
+    rows = response.json()
+    assert sorted(row["id"] for row in rows) == sorted(own)
+    for row in rows:
+        booking = own[row["id"]]
+        assert set(row) == {"id", "event", "tickets", "total_price", "booked_at", "status"}
+        assert row["event"] == {
+            key: existing_event[key] for key in ("id", "event_code", "name", "venue", "starts_at")
+        }
+        assert row["tickets"] == booking["tickets"]
+        assert Decimal(row["total_price"]) == Decimal(existing_event["ticket_price"]) * row["tickets"]
+        assert datetime.fromisoformat(row["booked_at"]) == datetime.fromisoformat(booking["booked_at"])
+        assert row["status"] == "confirmed"
+
+
+def test_my_bookings_returns_booking_time_total_after_price_edit(
+    admin_client, customer_client, existing_event, event
+):
+    event_path = f"/api/events/{existing_event['id']}"
+    booked = customer_client.post(f"{event_path}/book", json={"tickets": 2})
+    assert booked.status_code == 201, booked.text
+    original_total = Decimal(event["ticket_price"]) * 2
+    details = {key: value for key, value in event.items() if key != "seats_available"}
+    edited = admin_client.put(event_path, json={**details, "ticket_price": "75.25"})
+    assert edited.status_code == 200, edited.text
+    assert Decimal(edited.json()["ticket_price"]) == Decimal("75.25")
+
+    response = customer_client.get("/api/bookings/me")
+    assert response.status_code == 200, response.text
+    row, = response.json()
+    assert row["id"] == booked.json()["id"]
+    assert Decimal(row["total_price"]) == original_total
+
+
+def test_my_bookings_returns_empty_list_for_new_customer(customer_client):
+    response = customer_client.get("/api/bookings/me")
+    assert response.status_code == 200, response.text
+    assert response.json() == []
+
+
+def test_my_bookings_requires_authentication():
+    with TestClient(app) as anonymous:
+        response = anonymous.get("/api/bookings/me")
+    assert response.status_code == 401, response.text
 
 
 def test_book_two_tickets_persists_confirmed_booking_and_reduces_availability(
