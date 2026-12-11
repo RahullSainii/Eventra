@@ -4,9 +4,10 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
-from backend.auth import require_admin
+from backend.auth import get_current_user, require_admin
 from backend.database import events, get_engine
 
 
@@ -26,6 +27,17 @@ class EventCreate(BaseModel):
 
 class EventResponse(EventCreate):
     id: UUID
+
+
+@router.get("", dependencies=[Depends(get_current_user)])
+def list_upcoming_events() -> list[EventResponse]:
+    statement = (
+        select(events)
+        .where(events.c.starts_at > func.now())
+        .order_by(events.c.starts_at, events.c.id)
+    )
+    with get_engine().connect() as connection:
+        return [EventResponse.model_validate(row) for row in connection.execute(statement).mappings()]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
