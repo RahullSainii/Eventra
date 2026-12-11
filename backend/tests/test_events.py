@@ -270,3 +270,20 @@ def test_customer_searches_upcoming_events_by_inclusive_ticket_price_range(
     assert response.status_code == 200, response.text
     returned = {item["event_code"] for item in response.json()}
     assert returned.intersection(codes.values()) == {codes["MIN"], codes["MID"], codes["MAX"]}
+
+
+def test_price_and_category_filters_must_both_match(admin_client, customer_client, event):
+    code = event["event_code"]
+    category = f"Concert-{code}"
+    matching = {**event, "category": category, "ticket_price": "9.99"}
+    expensive = {**matching, "event_code": f"{code}-HIGH", "ticket_price": "10.00"}
+    other_category = {**event, "event_code": f"{code}-OTHER", "ticket_price": "9.99"}
+    for payload in (matching, expensive, other_category):
+        created = admin_client.post("/api/events", json=payload)
+        assert created.status_code == 201, created.text
+
+    response = customer_client.get(
+        "/api/events/search", params={"category": category, "max_price": "9.99"}
+    )
+    assert response.status_code == 200, response.text
+    assert [item["event_code"] for item in response.json()] == [code]

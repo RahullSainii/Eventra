@@ -37,6 +37,8 @@ def _upcoming_events(
     category: str | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    min_price: Decimal | None = None,
+    max_price: Decimal | None = None,
 ) -> list[EventResponse]:
     statement = (
         select(events)
@@ -55,6 +57,10 @@ def _upcoming_events(
     if date_to is not None:
         end = datetime.combine(date_to, time.max, tzinfo=timezone.utc)
         statement = statement.where(events.c.starts_at <= end)
+    if min_price is not None:
+        statement = statement.where(events.c.ticket_price >= min_price)
+    if max_price is not None:
+        statement = statement.where(events.c.ticket_price <= max_price)
     with get_engine().connect() as connection:
         return [EventResponse.model_validate(row) for row in connection.execute(statement).mappings()]
 
@@ -71,12 +77,19 @@ def search_events(
     category: str | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    min_price: Decimal | None = None,
+    max_price: Decimal | None = None,
 ) -> list[EventResponse]:
-    if all(value is None for value in (name, venue, category, date_from, date_to)):
+    if all(value is None for value in (name, venue, category, date_from, date_to, min_price, max_price)):
         raise HTTPException(422, detail="Supply at least one search filter.")
     if date_from is not None and date_to is not None and date_from > date_to:
         raise HTTPException(422, detail="date_from must be on or before date_to.")
-    return _upcoming_events(name=name, venue=venue, category=category, date_from=date_from, date_to=date_to)
+    if min_price is not None and max_price is not None and min_price > max_price:
+        raise HTTPException(422, detail="min_price must be less than or equal to max_price.")
+    return _upcoming_events(
+        name=name, venue=venue, category=category, date_from=date_from, date_to=date_to,
+        min_price=min_price, max_price=max_price,
+    )
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
