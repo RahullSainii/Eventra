@@ -29,7 +29,9 @@ class EventResponse(EventCreate):
     id: UUID
 
 
-def _upcoming_events(*, name: str | None = None, venue: str | None = None) -> list[EventResponse]:
+def _upcoming_events(
+    *, name: str | None = None, venue: str | None = None, category: str | None = None
+) -> list[EventResponse]:
     statement = (
         select(events)
         .where(events.c.starts_at > func.now())
@@ -39,6 +41,8 @@ def _upcoming_events(*, name: str | None = None, venue: str | None = None) -> li
         statement = statement.where(events.c.name.icontains(name, autoescape=True))
     if venue is not None:
         statement = statement.where(events.c.venue.icontains(venue, autoescape=True))
+    if category is not None:
+        statement = statement.where(func.lower(events.c.category) == func.lower(category))
     with get_engine().connect() as connection:
         return [EventResponse.model_validate(row) for row in connection.execute(statement).mappings()]
 
@@ -49,10 +53,12 @@ def list_upcoming_events() -> list[EventResponse]:
 
 
 @router.get("/search", dependencies=[Depends(get_current_user)])
-def search_events(name: str | None = None, venue: str | None = None) -> list[EventResponse]:
-    if name is None and venue is None:
-        raise HTTPException(422, detail="Supply a name or venue to search.")
-    return _upcoming_events(name=name, venue=venue)
+def search_events(
+    name: str | None = None, venue: str | None = None, category: str | None = None
+) -> list[EventResponse]:
+    if name is None and venue is None and category is None:
+        raise HTTPException(422, detail="Supply a name, venue, or category to search.")
+    return _upcoming_events(name=name, venue=venue, category=category)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
