@@ -95,7 +95,8 @@ def test_duplicate_event_code_with_different_casing_preserves_original(database_
     assert after == original
 
 
-def test_authenticated_customer_cannot_create_event(database_url, event):
+@pytest.fixture
+def customer_client():
     credentials = {
         "email": f"customer-{uuid4().hex}@example.com",
         "password": "Example-only-passphrase1!",
@@ -106,11 +107,12 @@ def test_authenticated_customer_cannot_create_event(database_url, event):
         login = client.post("/api/auth/login", json=credentials)
         assert login.status_code == 200
 
-        response = client.post(
-            "/api/events",
-            headers={"Authorization": f"Bearer {login.json()['access_token']}"},
-            json=event,
-        )
+        client.headers["Authorization"] = f"Bearer {login.json()['access_token']}"
+        yield client
+
+
+def test_authenticated_customer_cannot_create_event(database_url, event, customer_client):
+    response = customer_client.post("/api/events", json=event)
 
     assert response.status_code == 403, response.text
     assert_no_event_with_code(database_url, event["event_code"])
@@ -130,3 +132,23 @@ def assert_no_event_with_code(database_url, event_code):
             "SELECT id FROM events WHERE lower(event_code) = lower(%s)", (event_code,)
         ).fetchone()
     assert stored is None
+
+
+def test_customer_sees_upcoming_events_including_sold_out_but_excludes_past_events(
+    admin_client, customer_client, event
+):
+    code = event["event_code"]
+    sold_out = {**event, "event_code": f"{code}-FULL", "seats_available": 0}
+    yesterday = datetime.now(timezone.utc) - timedelta(days=1)
+    past = {**event, "event_code": f"{code}-PAST", "starts_at": yesterday.isoformat()}
+
+    for payload in (event, sold_out, past):
+        created = admin_client.post("/api/events", json=payload)
+        assert created.status_code == 201, created.text
+
+    response = customer_client.get("/api/events")
+    assert response.status_code == 200, response.text
+    listed = {item["event_code"]: item for item in response.json()}
+    assert code in listed
+    assert listed[sold_out["event_code"]]["seats_available"] == 0
+    assert past["event_code"] not in listed
