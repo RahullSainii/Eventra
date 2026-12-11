@@ -29,15 +29,26 @@ class EventResponse(EventCreate):
     id: UUID
 
 
-@router.get("", dependencies=[Depends(get_current_user)])
-def list_upcoming_events() -> list[EventResponse]:
+def _upcoming_events(name: str | None = None) -> list[EventResponse]:
     statement = (
         select(events)
         .where(events.c.starts_at > func.now())
         .order_by(events.c.starts_at, events.c.id)
     )
+    if name is not None:
+        statement = statement.where(events.c.name.icontains(name, autoescape=True))
     with get_engine().connect() as connection:
         return [EventResponse.model_validate(row) for row in connection.execute(statement).mappings()]
+
+
+@router.get("", dependencies=[Depends(get_current_user)])
+def list_upcoming_events() -> list[EventResponse]:
+    return _upcoming_events()
+
+
+@router.get("/search", dependencies=[Depends(get_current_user)])
+def search_events(name: str) -> list[EventResponse]:
+    return _upcoming_events(name)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
