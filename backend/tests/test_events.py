@@ -206,6 +206,43 @@ def stored_event(database_url, event_id):
         return connection.execute("SELECT * FROM events WHERE id = %s", (event_id,)).fetchone()
 
 
+@pytest.mark.parametrize("initial", [2, 0], ids=["increment", "reopen-sold-out"])
+def test_add_seats_increases_availability(database_url, admin_client, event, initial):
+    created = admin_client.post("/api/events", json={**event, "seats_available": initial})
+    assert created.status_code == 201, created.text
+    event_id = created.json()["id"]
+    before = stored_event(database_url, event_id)
+    assert before["seats_available"] == initial
+
+    response = admin_client.post(f"/api/events/{event_id}/add-seats", json={"seats": 5})
+    assert response.status_code == 200, response.text
+    assert stored_event(database_url, event_id) == {**before, "seats_available": initial + 5}
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [{}, {"seats": 0}, {"seats": -1}, {"seats": 1.5}, {"seats": True}, {"seats": "5"}],
+    ids=["missing", "zero", "negative", "fractional", "boolean", "numeric-string"],
+)
+def test_add_seats_rejects_invalid_counts(database_url, admin_client, existing_event, payload):
+    event_id = existing_event["id"]
+    before = stored_event(database_url, event_id)
+    response = admin_client.post(f"/api/events/{event_id}/add-seats", json=payload)
+    assert stored_event(database_url, event_id) == before
+    assert response.status_code == 422, response.text
+
+
+@pytest.mark.parametrize("expected_status", [403, 401], ids=["customer", "anonymous"])
+def test_add_seats_requires_admin(database_url, customer_client, existing_event, expected_status):
+    event_id = existing_event["id"]
+    before = stored_event(database_url, event_id)
+    with TestClient(app) as anonymous_client:
+        client = customer_client if expected_status == 403 else anonymous_client
+        response = client.post(f"/api/events/{event_id}/add-seats", json={"seats": 5})
+    assert stored_event(database_url, event_id) == before
+    assert response.status_code == expected_status, response.text
+
+
 def test_update_event_retains_own_code_id_and_seats(database_url, admin_client, existing_event, updated_details):
     event_id = existing_event["id"]
     original = stored_event(database_url, event_id)
