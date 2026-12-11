@@ -208,3 +208,36 @@ def test_customer_searches_upcoming_events_by_exact_case_insensitive_category(
 
     assert response.status_code == 200, response.text
     assert [item["event_code"] for item in response.json()] == [code]
+
+
+def test_customer_searches_upcoming_events_by_inclusive_utc_date_range(
+    admin_client, customer_client, event
+):
+    start = datetime.fromisoformat(event["starts_at"]).replace(hour=0, minute=0, second=0)
+    day_after_end = start + timedelta(days=3)
+    tick = timedelta(microseconds=1)
+    times = {
+        "BEFORE": start - tick,
+        "FIRST": start,
+        "MIDDLE": start + timedelta(days=1, hours=12),
+        "LAST": day_after_end - tick,
+        "AFTER": day_after_end,
+    }
+    codes = {}
+    for label, starts_at in times.items():
+        codes[label] = f"{event['event_code']}-{label}"
+        payload = {**event, "event_code": codes[label], "starts_at": starts_at.isoformat()}
+        created = admin_client.post("/api/events", json=payload)
+        assert created.status_code == 201, created.text
+
+    response = customer_client.get(
+        "/api/events/search",
+        params={
+            "date_from": start.date().isoformat(),
+            "date_to": times["LAST"].date().isoformat(),
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    returned = {item["event_code"] for item in response.json()}
+    assert returned.intersection(codes.values()) == {codes["FIRST"], codes["MIDDLE"], codes["LAST"]}
