@@ -165,23 +165,24 @@ def test_list_events_without_bearer_token_returns_only_authentication_error(admi
     assert response.json() == {"detail": "Not authenticated"}
 
 
-def test_customer_searches_upcoming_events_by_case_insensitive_partial_name(
-    admin_client, customer_client, event
+@pytest.mark.parametrize("field", ["name", "venue"])
+def test_customer_searches_upcoming_events_by_one_case_insensitive_partial_field(
+    admin_client, customer_client, event, field
 ):
     code = event["event_code"]
     fragment = f"Craft {uuid4().hex}"
-    matching = {**event, "name": f"Summer {fragment} Workshop"}
+    matching = {**event, field: f"Summer {fragment} Workshop"}
     past = {
         **matching,
         "event_code": f"{code}-PAST",
         "starts_at": (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
     }
-    unrelated = {**event, "event_code": f"{code}-OTHER", "name": "Evening Concert"}
+    unrelated = {**event, "event_code": f"{code}-OTHER"}
     for payload in (matching, past, unrelated):
         created = admin_client.post("/api/events", json=payload)
         assert created.status_code == 201, created.text
 
-    response = customer_client.get("/api/events/search", params={"name": fragment.swapcase()})
+    response = customer_client.get("/api/events/search", params={field: fragment.swapcase()})
 
     assert response.status_code == 200, response.text
     assert [item["event_code"] for item in response.json()] == [code]
