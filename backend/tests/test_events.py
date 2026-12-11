@@ -241,3 +241,32 @@ def test_customer_searches_upcoming_events_by_inclusive_utc_date_range(
     assert response.status_code == 200, response.text
     returned = {item["event_code"] for item in response.json()}
     assert returned.intersection(codes.values()) == {codes["FIRST"], codes["MIDDLE"], codes["LAST"]}
+
+
+def test_customer_searches_upcoming_events_by_inclusive_ticket_price_range(
+    admin_client, customer_client, event
+):
+    future = event["starts_at"]
+    past = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    cases = [
+        ("BELOW", "19.94", future),
+        ("MIN", "19.95", future),
+        ("MID", "24.50", future),
+        ("MAX", "29.95", future),
+        ("ABOVE", "29.96", future),
+        ("PAST", "24.50", past),
+    ]
+    codes = {}
+    for label, price, starts_at in cases:
+        codes[label] = f"{event['event_code']}-{label}"
+        payload = {**event, "event_code": codes[label], "ticket_price": price, "starts_at": starts_at}
+        created = admin_client.post("/api/events", json=payload)
+        assert created.status_code == 201, created.text
+
+    response = customer_client.get(
+        "/api/events/search", params={"min_price": "19.95", "max_price": "29.95"}
+    )
+
+    assert response.status_code == 200, response.text
+    returned = {item["event_code"] for item in response.json()}
+    assert returned.intersection(codes.values()) == {codes["MIN"], codes["MID"], codes["MAX"]}
