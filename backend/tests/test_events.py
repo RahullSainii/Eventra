@@ -96,9 +96,14 @@ def test_duplicate_event_code_with_different_casing_preserves_original(database_
 
 
 @pytest.fixture
-def customer_client():
+def customer_email():
+    return f"customer-{uuid4().hex}@example.com"
+
+
+@pytest.fixture
+def customer_client(customer_email):
     credentials = {
-        "email": f"customer-{uuid4().hex}@example.com",
+        "email": customer_email,
         "password": "Example-only-passphrase1!",
     }
     with TestClient(app) as client:
@@ -204,6 +209,33 @@ def updated_details(event):
 def stored_event(database_url, event_id):
     with psycopg.connect(database_url, row_factory=psycopg.rows.dict_row) as connection:
         return connection.execute("SELECT * FROM events WHERE id = %s", (event_id,)).fetchone()
+
+
+def test_book_two_tickets_persists_confirmed_booking_and_reduces_availability(
+    database_url, existing_event, customer_client, customer_email
+):
+    event_id = existing_event["id"]
+    before = stored_event(database_url, event_id)
+    expected_total = before["ticket_price"] * 2
+
+    response = customer_client.post(f"/api/events/{event_id}/book", json={"tickets": 2})
+    assert response.status_code == 201, response.text
+
+    with psycopg.connect(database_url) as connection:
+        remaining = connection.execute(
+            "SELECT seats_available FROM events WHERE id = %s", (event_id,)
+        ).fetchone()
+        bookings = connection.execute(
+            "SELECT u.email, b.tickets, b.total_price, b.status, b.booked_at "
+            "FROM bookings b JOIN users u ON u.id = b.user_id WHERE b.event_id = %s",
+            (event_id,),
+        ).fetchall()
+
+    assert remaining == (before["seats_available"] - 2,)
+    assert len(bookings) == 1
+    email, tickets, total, status, booked_at = bookings[0]
+    assert (email, tickets, total, status) == (customer_email, 2, expected_total, "confirmed")
+    assert isinstance(booked_at, datetime) and booked_at.utcoffset() is not None
 
 
 @pytest.mark.parametrize("initial", [2, 0], ids=["increment", "reopen-sold-out"])
