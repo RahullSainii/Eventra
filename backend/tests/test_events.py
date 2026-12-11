@@ -188,6 +188,82 @@ def test_customer_searches_upcoming_events_by_one_case_insensitive_partial_field
     assert [item["event_code"] for item in response.json()] == [code]
 
 
+@pytest.fixture
+def existing_event(admin_client, event):
+    created = admin_client.post("/api/events", json=event)
+    assert created.status_code == 201, created.text
+    return created.json()
+
+
+@pytest.fixture
+def updated_details(event):
+    details = {key: value for key, value in event.items() if key != "seats_available"}
+    return {**details, "name": "Revised Conference", "venue": "Main Auditorium", "ticket_price": "39.95"}
+
+
+def stored_event(database_url, event_id):
+    with psycopg.connect(database_url, row_factory=psycopg.rows.dict_row) as connection:
+        return connection.execute("SELECT * FROM events WHERE id = %s", (event_id,)).fetchone()
+
+
+def test_update_event_retains_own_code_id_and_seats(database_url, admin_client, existing_event, updated_details):
+    event_id = existing_event["id"]
+    original = stored_event(database_url, event_id)
+    response = admin_client.put(f"/api/events/{event_id}", json=updated_details)
+    assert response.status_code == 200, response.text
+    assert stored_event(database_url, event_id) == {
+        **original,
+        "name": updated_details["name"],
+        "venue": updated_details["venue"],
+        "ticket_price": Decimal(updated_details["ticket_price"]),
+    }
+
+
+def test_update_event_conflicting_code_preserves_both_rows(
+    database_url, admin_client, existing_event, event, updated_details
+):
+    other = admin_client.post("/api/events", json={**event, "event_code": f"{event['event_code']}-OTHER"})
+    assert other.status_code == 201, other.text
+    event_id = existing_event["id"]
+    other_id = other.json()["id"]
+    before = stored_event(database_url, event_id), stored_event(database_url, other_id)
+
+    payload = {**updated_details, "event_code": other.json()["event_code"].lower()}
+    response = admin_client.put(f"/api/events/{event_id}", json=payload)
+    assert (stored_event(database_url, event_id), stored_event(database_url, other_id)) == before
+    assert response.status_code == 409, response.text
+    assert "code" in response.json()["detail"].lower()
+
+
+@pytest.mark.parametrize(("authenticated", "expected_status"), [(True, 403), (False, 401)],
+                         ids=["customer", "anonymous"])
+def test_update_event_requires_admin(
+    database_url, existing_event, updated_details, customer_client, authenticated, expected_status
+):
+    event_id = existing_event["id"]
+    original = stored_event(database_url, event_id)
+    headers = {"Authorization": customer_client.headers["Authorization"]} if authenticated else {}
+    with TestClient(app) as client:
+        response = client.put(f"/api/events/{event_id}", json=updated_details, headers=headers)
+    assert stored_event(database_url, event_id) == original
+    assert response.status_code == expected_status, response.text
+
+
+def test_update_event_rejects_inventory_edits(database_url, admin_client, existing_event, updated_details):
+    event_id = existing_event["id"]
+    original = stored_event(database_url, event_id)
+    response = admin_client.put(f"/api/events/{event_id}", json={**updated_details, "seats_available": 999})
+    assert stored_event(database_url, event_id) == original
+    assert response.status_code == 422, response.text
+
+
+def test_update_event_unknown_id_returns_404(database_url, admin_client, updated_details):
+    missing_id = uuid4()
+    response = admin_client.put(f"/api/events/{missing_id}", json=updated_details)
+    assert response.status_code == 404, response.text
+    assert stored_event(database_url, missing_id) is None
+
+
 def test_customer_searches_upcoming_events_by_exact_case_insensitive_category(
     admin_client, customer_client, event
 ):
