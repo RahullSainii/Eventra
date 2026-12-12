@@ -1,5 +1,5 @@
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router";
-import { LogOut } from "lucide-react";
+import { LogOut, Compass, Tickets, CircleUserRound } from "lucide-react";
 import { Brand } from "./components/Brand";
 import { Events } from "./features/events/Events";
 import { MyBookings } from "./features/bookings/MyBookings";
@@ -30,13 +30,22 @@ function ApplicationRoutes() {
   }
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 px-6 py-5">
+      <header className="site-header border-b border-slate-200 bg-white">
+        <div>
           <Brand />
           <nav className="customer-nav" aria-label="Main">
-            <NavLink to="/events">Discover Events</NavLink>
-            <NavLink to="/bookings">My Bookings</NavLink>
-            <NavLink to="/account">My account</NavLink>
+            <NavLink to="/events">
+              <Compass />
+              Discover Events
+            </NavLink>
+            <NavLink to="/bookings">
+              <Tickets />
+              My Bookings
+            </NavLink>
+            <NavLink to="/account">
+              <CircleUserRound />
+              My account
+            </NavLink>
             {admin && <NavLink to="/admin">Administration</NavLink>}
           </nav>
           <button className="flex items-center gap-2 min-h-11" onClick={logout}>
@@ -54,6 +63,9 @@ function ApplicationRoutes() {
           <h1>
             {pathname === "/admin" ? "Administrator access" : "My account"}
           </h1>
+          <NavLink className="inline-flex mt-4 gap-2" to="/events">
+            Discover events →
+          </NavLink>
           <dl className="mt-7 grid gap-6 rounded-2xl border border-slate-200 bg-white p-7 wrap-anywhere">
             <div>
               <dt>Email address</dt>

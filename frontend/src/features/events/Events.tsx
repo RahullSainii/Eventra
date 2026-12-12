@@ -10,7 +10,6 @@ import { BookingDialog } from "../bookings/BookingDialog";
 
 const photos: Record<string, string> = {
   music: "music",
-  concert: "music",
   conference: "tech",
   art: "art",
   workshop: "art",
@@ -79,7 +78,8 @@ export function Events() {
             {items.map((event) => {
               const started = Date.parse(event.starts_at) <= now;
               const seats = event.seats_available;
-              const image = photos[event.category.toLowerCase()];
+              const category=event.category.toLowerCase()
+              const image = Object.hasOwn(photos,category)?photos[category]:undefined;
               return (
                 <article className="event-card" key={event.id}>
                   <div className="cover">
