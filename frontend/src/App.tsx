@@ -2,6 +2,7 @@ import { Navigate, NavLink, Route, Routes, useLocation } from "react-router";
 import { LogOut } from "lucide-react";
 import { Brand } from "./components/Brand";
 import { Events } from "./features/events/Events";
+import { MyBookings } from "./features/bookings/MyBookings";
 import { AuthProvider, useAuth } from "./features/auth/AuthProvider";
 import { AuthPage } from "./features/auth/AuthPage";
 
@@ -22,7 +23,7 @@ function ApplicationRoutes() {
   const { account } = session;
   const admin = account.role === "admin";
   if (
-    !["/account", "/events"].includes(pathname) &&
+    !["/account", "/events", "/bookings"].includes(pathname) &&
     !(admin && pathname === "/admin")
   ) {
     return <Navigate replace to="/account" />;
@@ -34,6 +35,7 @@ function ApplicationRoutes() {
           <Brand />
           <nav className="customer-nav" aria-label="Main">
             <NavLink to="/events">Discover Events</NavLink>
+            <NavLink to="/bookings">My Bookings</NavLink>
             <NavLink to="/account">My account</NavLink>
             {admin && <NavLink to="/admin">Administration</NavLink>}
           </nav>
@@ -45,6 +47,8 @@ function ApplicationRoutes() {
       </header>
       {pathname === "/events" ? (
         <Events />
+      ) : pathname === "/bookings" ? (
+        <MyBookings />
       ) : (
         <main className="mx-auto max-w-2xl px-5 py-14">
           <h1>

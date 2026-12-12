@@ -5,6 +5,8 @@ import { useAuth } from "../auth/AuthProvider";
 import type { EventRecord } from "../../api/contracts";
 import { useNow, localTime, inr } from "../../lib/display";
 import { Filters } from "./Filters";
+import { useState } from "react";
+import { BookingDialog } from "../bookings/BookingDialog";
 
 const photos: Record<string, string> = {
   music: "music",
@@ -26,6 +28,7 @@ const photos: Record<string, string> = {
 export function Events() {
   const { api } = useAuth().session!;
   const [params, setParams] = useSearchParams();
+  const [selected, setSelected] = useState<EventRecord | null>(null);
   const search = params.toString();
   const client = useQueryClient();
   const events = useQuery({
@@ -108,7 +111,11 @@ export function Events() {
                     </p>
                     <footer>
                       <strong>{inr(event.ticket_price)}</strong>
-                      <button className="primary" disabled={started || !seats}>
+                      <button
+                        className="primary"
+                        disabled={started || !seats}
+                        onClick={() => setSelected(event)}
+                      >
                         {started
                           ? "Started"
                           : seats
@@ -122,6 +129,12 @@ export function Events() {
             })}
           </div>
         </>
+      )}
+      {selected && (
+        <BookingDialog
+          event={items.find((item) => item.id === selected.id) ?? selected}
+          close={() => setSelected(null)}
+        />
       )}
     </main>
   );

@@ -49,15 +49,17 @@ export function createSession(token: string, onExpired: () => void) {
     close();
     onExpired();
   }
-  async function get<T>(
+  async function send<T>(
     path: `/api/${string}`,
+    options: RequestInit,
     querySignal?: AbortSignal,
   ): Promise<T> {
     signal.throwIfAborted();
     try {
       const result = await request<T>(path, {
+        ...options,
         signal: querySignal ? AbortSignal.any([signal, querySignal]) : signal,
-        headers: { Authorization: "Bearer " + token },
+        headers: { ...options.headers, Authorization: "Bearer " + token },
       });
       signal.throwIfAborted();
       return result;
@@ -67,5 +69,15 @@ export function createSession(token: string, onExpired: () => void) {
       throw error;
     }
   }
-  return { get, close, expire };
+  function get<T>(path: `/api/${string}`, querySignal?: AbortSignal) {
+    return send<T>(path, {}, querySignal);
+  }
+  function post<T>(path: `/api/${string}`, body?: unknown) {
+    return send<T>(path, {
+      method: "POST",
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: JSON.stringify(body),
+    });
+  }
+  return { get, post, close, expire };
 }
