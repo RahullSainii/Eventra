@@ -174,6 +174,25 @@ def test_two_customers_compete_for_the_last_seat(db, event, customer):
     assert state(db, event_id) == ((0, Decimal("12.35")), [(owner, 1, Decimal("12.35"), "confirmed")])
 
 
+def test_booking_before_event_deletion_preserves_confirmed_booking(db, event, customer, admin):
+    event_id, _ = event
+    delete = partial(request, "DELETE", f"/api/events/{event_id}", admin, None)
+    booked, rejected = contended_requests(db, event_id, [booking(event_id, customer), delete])
+    assert (booked.status_code, rejected.status_code) == (201, 409)
+    assert state(db, event_id) == (
+        (0, Decimal("12.35")), [(customer[0], 1, Decimal("12.35"), "confirmed")]
+    )
+
+
+def test_event_deletion_before_booking_leaves_no_orphan(db, event, customer, admin):
+    event_id, _ = event
+    delete = partial(request, "DELETE", f"/api/events/{event_id}", admin, None)
+    deleted, rejected = contended_requests(db, event_id, [delete, booking(event_id, customer)])
+    assert (deleted.status_code, rejected.status_code) == (204, 404)
+    assert rejected.json()["detail"] == "Event not found."
+    assert state(db, event_id) == (None, [])
+
+
 def test_booking_and_seat_addition_preserve_both_changes(db, event, customer, admin):
     event_id, _ = event
     add = partial(request, "POST", f"/api/events/{event_id}/add-seats", admin, {"seats": 5})
