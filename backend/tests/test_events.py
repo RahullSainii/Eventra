@@ -218,6 +218,78 @@ def stored_event(database_url, event_id):
         return connection.execute("SELECT * FROM events WHERE id = %s", (event_id,)).fetchone()
 
 
+@pytest.fixture
+def confirmed_booking(customer_client, existing_event):
+    booked = customer_client.post(f"/api/events/{existing_event['id']}/book", json={"tickets": 3})
+    assert booked.status_code == 201, booked.text
+    return booked.json()
+
+
+def cancellation_state(database_url, booking):
+    with psycopg.connect(database_url, row_factory=psycopg.rows.dict_row) as connection:
+        event = connection.execute("SELECT * FROM events WHERE id = %s", (booking["event_id"],)).fetchone()
+        row = connection.execute("SELECT * FROM bookings WHERE id = %s", (booking["id"],)).fetchone()
+    assert event is not None and row is not None
+    return event, row
+
+
+def test_cancel_booking_restores_seats_preserves_history_and_updates_my_bookings(
+    database_url, customer_client, confirmed_booking
+):
+    event, booking = cancellation_state(database_url, confirmed_booking)
+    assert booking["status"] == "confirmed"
+    response = customer_client.post(f"/api/bookings/{booking['id']}/cancel")
+    assert response.status_code == 200, response.text
+    assert cancellation_state(database_url, confirmed_booking) == (
+        {**event, "seats_available": event["seats_available"] + booking["tickets"]},
+        {**booking, "status": "cancelled"},
+    )
+    history = customer_client.get("/api/bookings/me")
+    assert history.status_code == 200, history.text
+    entry, = history.json()
+    assert (entry["id"], entry["status"]) == (str(booking["id"]), "cancelled")
+
+
+def test_cancel_booking_twice_does_not_restore_seats_twice(database_url, customer_client, confirmed_booking):
+    path = f"/api/bookings/{confirmed_booking['id']}/cancel"
+    first = customer_client.post(path)
+    assert first.status_code == 200, first.text
+    after_first = cancellation_state(database_url, confirmed_booking)
+    second = customer_client.post(path)
+    assert cancellation_state(database_url, confirmed_booking) == after_first
+    assert second.status_code == 409, second.text
+
+
+@pytest.mark.parametrize(("caller", "expected_status"), [("other-customer", 403), ("anonymous", 401)])
+def test_cancel_booking_requires_owner(database_url, confirmed_booking, caller, expected_status):
+    before = cancellation_state(database_url, confirmed_booking)
+    session = signed_in_customer(f"other-{uuid4().hex}@example.com") if caller == "other-customer" else TestClient(app)
+    with session as client:
+        response = client.post(f"/api/bookings/{confirmed_booking['id']}/cancel")
+    assert cancellation_state(database_url, confirmed_booking) == before
+    assert response.status_code == expected_status, response.text
+
+
+def test_cancel_booking_after_event_start_preserves_booking_and_inventory(
+    database_url, customer_client, confirmed_booking
+):
+    with psycopg.connect(database_url) as connection:
+        connection.execute(
+            "UPDATE events SET starts_at = clock_timestamp() - interval '1 second' WHERE id = %s",
+            (confirmed_booking["event_id"],),
+        )
+    before = cancellation_state(database_url, confirmed_booking)
+    assert before[1]["status"] == "confirmed"
+    response = customer_client.post(f"/api/bookings/{confirmed_booking['id']}/cancel")
+    assert cancellation_state(database_url, confirmed_booking) == before
+    assert response.status_code == 409, response.text
+
+
+def test_cancel_booking_unknown_id_returns_404(customer_client):
+    response = customer_client.post(f"/api/bookings/{uuid4()}/cancel")
+    assert response.status_code == 404, response.text
+
+
 def test_my_bookings_lists_all_and_only_the_customers_bookings(customer_client, existing_event):
     path = f"/api/events/{existing_event['id']}/book"
     own = {}
