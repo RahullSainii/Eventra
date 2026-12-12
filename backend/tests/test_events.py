@@ -288,6 +288,14 @@ def test_cancel_booking_after_event_start_preserves_booking_and_inventory(
 def test_cancel_booking_unknown_id_returns_404(customer_client):
     response = customer_client.post(f"/api/bookings/{uuid4()}/cancel")
     assert response.status_code == 404, response.text
+    assert response.json() == {"detail": "Booking not found."}
+
+
+def test_cancel_booking_denies_non_owner_admin(database_url, confirmed_booking, admin_client):
+    before = cancellation_state(database_url, confirmed_booking)
+    response = admin_client.post(f"/api/bookings/{confirmed_booking['id']}/cancel")
+    assert response.status_code == 403, response.text
+    assert cancellation_state(database_url, confirmed_booking) == before
 
 
 def test_my_bookings_lists_all_and_only_the_customers_bookings(customer_client, existing_event):

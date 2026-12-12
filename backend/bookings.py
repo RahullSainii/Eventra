@@ -106,3 +106,41 @@ def book_event(event_id: UUID, request: BookingRequest, account=Depends(get_curr
             .returning(*bookings.c)
         )
         return BookingResponse.model_validate(connection.execute(statement).mappings().one())
+
+
+@router.post("/api/bookings/{booking_id}/cancel")
+def cancel_booking(booking_id: UUID, account=Depends(get_current_user)) -> BookingResponse:
+    # The subquery locates the event without locking the booking ahead of it.
+    event_lookup = select(bookings.c.event_id).where(bookings.c.id == booking_id).scalar_subquery()
+    lock_event = select(events.c.id, events.c.starts_at).where(events.c.id == event_lookup).with_for_update()
+    with get_engine().begin() as connection:
+        event = connection.execute(lock_event).one_or_none()
+        if event is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Booking not found.")
+
+        lock_booking = (
+            select(bookings.c.user_id, bookings.c.status, bookings.c.tickets)
+            .where(bookings.c.id == booking_id, bookings.c.event_id == event.id)
+            .with_for_update()
+        )
+        booking = connection.execute(lock_booking).one_or_none()
+        if booking is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Booking not found.")
+        if booking.user_id != account.id:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Only the booking owner can cancel.")
+        if booking.status != "confirmed":
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="Booking has already been cancelled.")
+        now = connection.execute(select(func.clock_timestamp())).scalar_one()
+        if now >= event.starts_at:
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="Event has already started.")
+
+        cancelled = connection.execute(
+            bookings.update().where(bookings.c.id == booking_id)
+            .values(status="cancelled").returning(*bookings.c)
+        ).mappings().one()
+        connection.execute(
+            events.update().where(events.c.id == event.id)
+            .values(seats_available=events.c.seats_available + booking.tickets)
+        )
+        result = BookingResponse.model_validate(cancelled)
+    return result
