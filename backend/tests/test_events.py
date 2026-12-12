@@ -233,6 +233,67 @@ def cancellation_state(database_url, booking):
     return event, row
 
 
+def test_delete_event_without_history_removes_it_from_database_listing_and_search(
+    database_url, admin_client, customer_client, existing_event
+):
+    event_id = existing_event["id"]
+
+    def visible_in_listing_and_search():
+        results = (
+            customer_client.get("/api/events"),
+            customer_client.get("/api/events/search", params={"name": existing_event["name"]}),
+        )
+        for result in results:
+            assert result.status_code == 200, result.text
+        return tuple(any(row["id"] == event_id for row in result.json()) for result in results)
+
+    assert visible_in_listing_and_search() == (True, True)
+    response = admin_client.delete(f"/api/events/{event_id}")
+    assert response.status_code == 204, response.text
+    assert response.content == b""
+    assert stored_event(database_url, event_id) is None
+    assert visible_in_listing_and_search() == (False, False)
+
+
+@pytest.mark.parametrize("booking_status", ["confirmed", "cancelled"])
+def test_delete_event_preserves_booking_history(
+    database_url, admin_client, customer_client, confirmed_booking, booking_status
+):
+    booking_id = confirmed_booking["id"]
+    event_id = confirmed_booking["event_id"]
+    if booking_status == "cancelled":
+        cancelled = customer_client.post(f"/api/bookings/{booking_id}/cancel")
+        assert cancelled.status_code == 200, cancelled.text
+    before = cancellation_state(database_url, confirmed_booking)
+    assert before[1]["status"] == booking_status
+
+    response = admin_client.delete(f"/api/events/{event_id}")
+    assert cancellation_state(database_url, confirmed_booking) == before
+    history = customer_client.get("/api/bookings/me")
+    assert history.status_code == 200, history.text
+    entry, = history.json()
+    assert (entry["id"], entry["event"]["id"], entry["status"]) == (booking_id, event_id, booking_status)
+    assert response.status_code == 409, response.text
+
+
+@pytest.mark.parametrize(("caller", "expected_status"), [("customer", 403), ("anonymous", 401)])
+def test_delete_event_requires_admin(database_url, existing_event, customer_email, caller, expected_status):
+    event_id = existing_event["id"]
+    before = stored_event(database_url, event_id)
+    assert before is not None
+    session = signed_in_customer(customer_email) if caller == "customer" else TestClient(app)
+    with session as client:
+        response = client.delete(f"/api/events/{event_id}")
+    assert stored_event(database_url, event_id) == before
+    assert response.status_code == expected_status, response.text
+
+
+def test_delete_event_unknown_id_returns_404(admin_client):
+    response = admin_client.delete(f"/api/events/{uuid4()}")
+    assert response.status_code == 404, response.text
+    assert response.json() == {"detail": "Event not found."}
+
+
 def test_cancel_booking_restores_seats_preserves_history_and_updates_my_bookings(
     database_url, customer_client, confirmed_booking
 ):
