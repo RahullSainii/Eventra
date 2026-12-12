@@ -4,17 +4,18 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from psycopg.errors import ForeignKeyViolation, NumericValueOutOfRange, UniqueViolation
+from psycopg.errors import ForeignKeyViolation, UniqueViolation
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.exc import DataError, IntegrityError
+from sqlalchemy.exc import IntegrityError
 
 from backend.auth import get_current_user, require_admin
 from backend.database import bookings, events, get_engine
 
 
 router = APIRouter(prefix="/api/events")
+MAX_CAPACITY = 2_147_483_647
 NonBlankText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
@@ -32,7 +33,7 @@ class EventUpdate(EventDetails):
 
 
 class EventCreate(EventDetails):
-    seats_available: int = Field(strict=True, ge=0, le=2_147_483_647)
+    seats_available: int = Field(strict=True, ge=0, le=MAX_CAPACITY)
 
 
 class EventResponse(EventCreate):
@@ -40,7 +41,7 @@ class EventResponse(EventCreate):
 
 
 class SeatAddition(BaseModel):
-    seats: int = Field(strict=True, gt=0, le=2_147_483_647)
+    seats: int = Field(strict=True, gt=0, le=MAX_CAPACITY)
 
 
 def _upcoming_events(
@@ -168,19 +169,26 @@ def delete_event(event_id: UUID) -> Response:
 
 @router.post("/{event_id}/add-seats", dependencies=[Depends(require_admin)])
 def add_seats(event_id: UUID, addition: SeatAddition) -> EventResponse:
-    statement = (
-        events.update()
-        .where(events.c.id == event_id)
-        .values(seats_available=events.c.seats_available + addition.seats)
-        .returning(*events.c)
+    lock_event = select(events.c.seats_available).where(events.c.id == event_id).with_for_update()
+    confirmed_tickets = select(func.sum(bookings.c.tickets)).where(
+        bookings.c.event_id == event_id, bookings.c.status == "confirmed"
     )
-    try:
-        with get_engine().begin() as connection:
-            row = connection.execute(statement).mappings().one_or_none()
-            if row is None:
-                raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Event not found.")
-            return EventResponse.model_validate(row)
-    except DataError as error:
-        if isinstance(error.orig, NumericValueOutOfRange):
-            raise HTTPException(422, detail="Resulting seat count exceeds the supported limit.") from error
-        raise
+    with get_engine().begin() as connection:
+        available = connection.execute(lock_event).scalar_one_or_none()
+        if available is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Event not found.")
+
+        # Leave room to restore every confirmed ticket on cancellation.
+        outstanding = connection.execute(confirmed_tickets).scalar_one() or 0
+        new_available = available + addition.seats
+        if new_available + outstanding > MAX_CAPACITY:
+            raise HTTPException(422, detail="Seat addition exceeds the supported capacity limit.")
+
+        statement = (
+            events.update()
+            .where(events.c.id == event_id)
+            .values(seats_available=new_available)
+            .returning(*events.c)
+        )
+        result = EventResponse.model_validate(connection.execute(statement).mappings().one())
+    return result
