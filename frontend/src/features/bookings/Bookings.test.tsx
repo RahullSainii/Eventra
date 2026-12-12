@@ -24,6 +24,83 @@ async function history(rows: unknown[]) {
   fireEvent.click(screen.getByRole("link", { name: "My Bookings" }));
   return api;
 }
+it("offers cancellation only before start for a confirmed booking and allows dismissal", async () => {
+  const api = await history([
+    entry,
+    { ...entry, id: "cancelled", status: "cancelled" },
+    {
+      ...entry,
+      id: "past",
+      event: { ...event, starts_at: "2001-01-01T00:00:00Z" },
+    },
+  ]);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Cancel booking" }),
+  );
+  const dialog = screen.getByRole("dialog", { name: "Cancel booking?" });
+  expect(dialog).toHaveTextContent(event.name);
+  expect(dialog).toHaveTextContent("2 tickets");
+  fireEvent(dialog, new Event("cancel", { cancelable: true }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(api).toHaveBeenCalledTimes(3);
+});
+
+it("waits for confirmation, sends one cancellation and refreshes the original ticket", async () => {
+  const api = await history([entry]);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Cancel booking" }),
+  );
+  let send!: (r: Response) => void;
+  const cancelled = { ...entry, status: "cancelled" };
+  api
+    .mockReturnValueOnce(
+      new Promise<Response>((done) => {
+        send = done;
+      }),
+    )
+    .mockResolvedValueOnce(Response.json([cancelled]));
+  const button = screen.getByRole("button", { name: "Confirm cancellation" });
+  fireEvent.click(button);
+  fireEvent.click(button);
+  await waitFor(() => expect(api).toHaveBeenCalledTimes(4));
+  expect(api.mock.calls[3][0]).toBe("/api/bookings/ref-1/cancel");
+  expect(api.mock.calls[3][1].method).toBe("POST");
+  expect(screen.getByText("Confirmed")).toBeVisible();
+  send(Response.json(cancelled));
+  expect(await screen.findByText("Booking cancelled.")).toBeVisible();
+  const ticket = within(screen.getByRole("article"));
+  expect(await ticket.findByText("Cancelled")).toBeVisible();
+  expect(ticket.getByText(entry.id)).toBeVisible();
+  expect(ticket.getByText("₹29.95")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Cancel booking" })).toBeNull();
+});
+
+it.each([409, 403, 404, 503])(
+  "reconciles cancellation after HTTP %i",
+  async (status) => {
+    const api = await history([entry]);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Cancel booking" }),
+    );
+    api
+      .mockResolvedValueOnce(
+        Response.json({ detail: "Booking unavailable." }, { status }),
+      )
+      .mockResolvedValueOnce(
+        Response.json([{ ...entry, status: "cancelled" }]),
+      );
+    click("Confirm cancellation");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      status === 503 ? /verify/i : /Booking unavailable/,
+    );
+    expect(api.mock.calls.at(-1)?.[0]).toBe("/api/bookings/me");
+    click("Close");
+    expect(
+      await within(screen.getByRole("article")).findByText("Cancelled"),
+    ).toBeVisible();
+  },
+);
+
 it("keeps paise through large totals", () => {
   expect(inr("9999999999.99", 2147483647)).toBe(
     "₹2,14,74,83,64,69,97,85,25,163.53",
