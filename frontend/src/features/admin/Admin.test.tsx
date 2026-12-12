@@ -136,3 +136,97 @@ it("prefills metadata and PUTs only the editable fields, then refreshes the row"
     starts_at: event.starts_at,
   });
 });
+it("reopens sold-out events, blocks invalid increments and shows the server count instead of the estimate", async () => {
+  const api = await dashboard({ ...event, seats_available: 0 });
+  click("Add Seats");
+  for (const value of ["0", "-1", "2.1", "2147483648"]) {
+    field("Seats to add", value);
+    click("Confirm addition");
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(api).toHaveBeenCalledTimes(3);
+  }
+  field("Seats to add", "5");
+  expect(screen.getByText(/Estimated availability: 5/)).toBeVisible();
+  const updated = { ...event, seats_available: 7 };
+  api
+    .mockResolvedValueOnce(Response.json(updated))
+    .mockResolvedValueOnce(Response.json([updated]));
+  click("Confirm addition");
+  click("Confirm addition");
+  await screen.findByText(/7 seats available/);
+  expect(api.mock.calls[3][0]).toBe("/api/events/event/add-seats");
+  expect(api.mock.calls[3][1]).toMatchObject({
+    method: "POST",
+    body: JSON.stringify({ seats: 5 }),
+  });
+  await screen.findByText("7");
+  expect(api).toHaveBeenCalledTimes(5);
+});
+it("shows the aggregate capacity error without modifying inventory", async () => {
+  const api = await dashboard();
+  click("Add Seats");
+  field("Seats to add", "2147483644");
+  const detail = "Seat addition exceeds the supported capacity limit.";
+  api.mockResolvedValueOnce(Response.json({ detail }, { status: 422 }));
+  click("Confirm addition");
+  await screen.findByText(detail);
+  expect(screen.getByText("3")).toBeVisible();
+});
+it("requires explicit confirmation and waits for a single empty 204 before refreshing", async () => {
+  const api = await dashboard();
+  click("Delete Event");
+  const dialog = within(screen.getByRole("dialog", { name: "Delete Event" }));
+  expect(dialog.getByText(event.name)).toBeVisible();
+  expect(dialog.getByText(event.event_code)).toBeVisible();
+  expect(api).toHaveBeenCalledTimes(3);
+  let finish!: (response: Response) => void;
+  api
+    .mockReturnValueOnce(new Promise<Response>((resolve) => (finish = resolve)))
+    .mockResolvedValueOnce(Response.json([]));
+  click("Confirm deletion");
+  click("Confirm deletion");
+  await waitFor(() =>
+    expect(dialog.getByRole("button", { name: "Close" })).toBeDisabled(),
+  );
+  expect(api.mock.lastCall?.[0]).toBe("/api/events/event");
+  expect(api.mock.lastCall?.[1].method).toBe("DELETE");
+  expect(screen.getByRole("table")).toHaveTextContent(event.name);
+  finish(new Response(null, { status: 204 }));
+  await screen.findByText("No upcoming events");
+  expect(api).toHaveBeenCalledTimes(5);
+});
+it("keeps the row and explains the booking history conflict", async () => {
+  const api = await dashboard();
+  click("Delete Event");
+  api.mockResolvedValueOnce(
+    Response.json({ detail: "Conflict" }, { status: 409 }),
+  );
+  click("Confirm deletion");
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    /confirmed or cancelled/i,
+  );
+  expect(screen.getByRole("table")).toHaveTextContent(event.name);
+});
+it("refreshes stale data after a 404", async () => {
+  const api = await dashboard();
+  click("Delete Event");
+  api
+    .mockResolvedValueOnce(
+      Response.json({ detail: "Event not found." }, { status: 404 }),
+    )
+    .mockResolvedValueOnce(Response.json([]));
+  click("Confirm deletion");
+  await screen.findByText(/no longer available/);
+  await screen.findByText("No upcoming events");
+});
+it("clears admin access on server denial and explains why sign-in is required", async () => {
+  const api = await dashboard();
+  click("Delete Event");
+  api.mockResolvedValueOnce(
+    Response.json({ detail: "Forbidden" }, { status: 403 }),
+  );
+  click("Confirm deletion");
+  await screen.findByText(/administrator access changed/i);
+  expect(screen.queryByText("Administration")).toBeNull();
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeVisible();
+});
