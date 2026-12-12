@@ -87,6 +87,19 @@ def booking(event_id, customer):
     return partial(request, "POST", f"/api/events/{event_id}/book", customer[1], {"tickets": 1})
 
 
+@pytest.fixture
+def cancel(db, event, customer, admin):
+    event_id, _ = event
+    added = request("POST", f"/api/events/{event_id}/add-seats", admin, {"seats": 3})
+    assert added.status_code == 200, added.text
+    created = request("POST", f"/api/events/{event_id}/book", customer[1], {"tickets": 2})
+    assert created.status_code == 201, created.text
+    assert state(db, event_id) == (
+        (2, Decimal("12.35")), [(customer[0], 2, Decimal("24.70"), "confirmed")]
+    )
+    return partial(request, "POST", f"/api/bookings/{created.json()['id']}/cancel", customer[1], None)
+
+
 def state(db, event_id):
     with psycopg.connect(db) as connection:
         inventory = connection.execute(
@@ -145,7 +158,7 @@ def contended_requests(db, event_id, operations, *, wait_for_start=False):
                 def event_started():
                     return observer.execute("SELECT clock_timestamp() >= %s", (starts_at,)).fetchone()[0]
 
-                assert not event_started(), "Booking must already be waiting before the cutoff"
+                assert not event_started(), "Request must already be waiting before the cutoff"
                 wait_until(event_started, "the database clock to reach the event start")
         return [future.result(timeout=16) for future in futures]
 
@@ -183,13 +196,17 @@ def test_booking_total_matches_serialized_price(db, event, customer, admin, edit
     assert state(db, event_id) == ((0, Decimal("20.10")), [(customer[0], 1, price, "confirmed")])
 
 
-def test_booking_waiting_across_start_is_rejected(db, event, customer):
-    event_id, _ = event
+def schedule_imminent_start(db, event_id):
     with psycopg.connect(db) as connection:
         connection.execute(
             "UPDATE events SET starts_at = clock_timestamp() + interval '4 seconds' WHERE id = %s",
             (event_id,),
         )
+
+
+def test_booking_waiting_across_start_is_rejected(db, event, customer):
+    event_id, _ = event
+    schedule_imminent_start(db, event_id)
     response, = contended_requests(db, event_id, [booking(event_id, customer)], wait_for_start=True)
     assert response.status_code == 409
     assert response.json()["detail"] == "Event has already started."
@@ -216,3 +233,73 @@ def test_booking_insert_failure_rolls_back_seat_debit(db, event, customer):
         booking(event_id, customer)()
     assert failure.value.orig.diag.message_primary == "test insert failure after debit"
     assert state(db, event_id) == ((1, Decimal("12.35")), [])
+
+
+def test_simultaneous_cancellations_restore_tickets_once(db, event, customer, cancel):
+    event_id, _ = event
+    responses = contended_requests(db, event_id, [cancel, cancel])
+    success, conflict = sorted(responses, key=lambda response: response.status_code)
+    assert (success.status_code, conflict.status_code) == (200, 409)
+    assert conflict.json()["detail"] == "Booking has already been cancelled."
+    assert state(db, event_id) == (
+        (4, Decimal("12.35")), [(customer[0], 2, Decimal("24.70"), "cancelled")]
+    )
+
+
+def test_cancellation_and_new_booking_preserve_both_changes(db, event, customer, cancel):
+    event_id, _ = event
+    other = account(db, "other")
+    cancelled, booked = contended_requests(db, event_id, [cancel, booking(event_id, other)])
+    assert (cancelled.status_code, booked.status_code) == (200, 201)
+    inventory, rows = state(db, event_id)
+    assert inventory == (3, Decimal("12.35"))
+    assert sorted(rows) == sorted([
+        (customer[0], 2, Decimal("24.70"), "cancelled"),
+        (other[0], 1, Decimal("12.35"), "confirmed"),
+    ])
+
+
+def test_cancellation_and_admin_seat_addition_preserve_both_increments(db, event, customer, admin, cancel):
+    event_id, _ = event
+    add = partial(request, "POST", f"/api/events/{event_id}/add-seats", admin, {"seats": 5})
+    cancelled, added = contended_requests(db, event_id, [cancel, add])
+    assert (cancelled.status_code, added.status_code) == (200, 200)
+    assert state(db, event_id) == (
+        (9, Decimal("12.35")), [(customer[0], 2, Decimal("24.70"), "cancelled")]
+    )
+
+
+def test_cancellation_waiting_across_start_is_rejected(db, event, cancel):
+    event_id, _ = event
+    schedule_imminent_start(db, event_id)
+    before = state(db, event_id)
+    response, = contended_requests(db, event_id, [cancel], wait_for_start=True)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Event has already started."
+    assert state(db, event_id) == before
+
+
+def test_seat_restoration_failure_rolls_back_cancellation(db, event, cancel):
+    event_id, _ = event
+    before = state(db, event_id)
+    with psycopg.connect(db) as connection:
+        connection.execute("""
+            CREATE FUNCTION verify_cancellation_then_fail() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                IF EXISTS (
+                    SELECT 1 FROM bookings WHERE event_id = NEW.id AND status = 'cancelled'
+                      AND tickets = NEW.seats_available - OLD.seats_available
+                ) THEN
+                    RAISE EXCEPTION 'test restoration failure after cancellation';
+                END IF;
+                RAISE EXCEPTION 'expected cancellation and seat increment were not observed';
+            END $$
+        """)
+        connection.execute("""
+            CREATE TRIGGER inject_restoration_failure BEFORE UPDATE OF seats_available ON events
+            FOR EACH ROW EXECUTE FUNCTION verify_cancellation_then_fail()
+        """)
+    with pytest.raises(DBAPIError) as failure:
+        cancel()
+    assert failure.value.orig.diag.message_primary == "test restoration failure after cancellation"
+    assert state(db, event_id) == before
