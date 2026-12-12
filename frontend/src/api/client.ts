@@ -72,12 +72,24 @@ export function createSession(token: string, onExpired: () => void) {
   function get<T>(path: `/api/${string}`, querySignal?: AbortSignal) {
     return send<T>(path, {}, querySignal);
   }
-  function post<T>(path: `/api/${string}`, body?: unknown) {
+  function write<T>(
+    method: "POST" | "PUT" | "DELETE",
+    path: `/api/${string}`,
+    body?: unknown,
+  ) {
     return send<T>(path, {
-      method: "POST",
+      method,
       headers: body ? { "Content-Type": "application/json" } : {},
       body: JSON.stringify(body),
     });
   }
-  return { get, post, close, expire };
+  return {
+    get,
+    close,
+    expire,
+    post: <T>(path: `/api/${string}`, body?: unknown) =>
+      write<T>("POST", path, body),
+    put: <T>(path: `/api/${string}`, body: unknown) =>
+      write<T>("PUT", path, body),
+  };
 }

@@ -1,7 +1,5 @@
-import { useSearchParams } from "react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCatalogue } from "./useCatalogue";
 import { MapPin, CalendarDays, Ticket } from "lucide-react";
-import { useAuth } from "../auth/AuthProvider";
 import type { EventRecord } from "../../api/contracts";
 import { useNow, localTime, inr } from "../../lib/display";
 import { Filters } from "./Filters";
@@ -25,23 +23,10 @@ const photos: Record<string, string> = {
 };
 
 export function Events() {
-  const { api } = useAuth().session!;
-  const [params, setParams] = useSearchParams();
+  const { events, items, search, params, setParams, categories } =
+    useCatalogue();
   const [selected, setSelected] = useState<EventRecord | null>(null);
-  const search = params.toString();
-  const client = useQueryClient();
-  const events = useQuery({
-    queryKey: ["events", search],
-    queryFn: ({ signal }) =>
-      api.get<EventRecord[]>(
-        search ? `/api/events/search?${search}` : "/api/events",
-        signal,
-      ),
-  });
-  const items = events.data ?? [];
   const now = useNow(items.map((e) => e.starts_at));
-  const all = client.getQueryData<EventRecord[]>(["events", ""]) ?? items;
-  const categories = [...new Set(all.map((e) => e.category))].sort();
   return (
     <main className="catalogue">
       <h1>Discover events</h1>

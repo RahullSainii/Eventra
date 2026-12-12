@@ -1,3 +1,4 @@
+import { Admin } from "./features/admin/Admin";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router";
 import { LogOut, Compass, Tickets, CircleUserRound } from "lucide-react";
 import { Brand } from "./components/Brand";
@@ -58,11 +59,11 @@ function ApplicationRoutes() {
         <Events />
       ) : pathname === "/bookings" ? (
         <MyBookings />
+      ) : pathname === "/admin" ? (
+        <Admin />
       ) : (
         <main className="mx-auto max-w-2xl px-5 py-14">
-          <h1>
-            {pathname === "/admin" ? "Administrator access" : "My account"}
-          </h1>
+          <h1>My account</h1>
           <NavLink className="inline-flex mt-4 gap-2" to="/events">
             Discover events →
           </NavLink>
