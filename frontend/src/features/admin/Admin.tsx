@@ -100,6 +100,15 @@ export function Admin() {
                     >
                       Edit Details
                     </button>
+                    <button onClick={() => open({ kind: "Add Seats", event })}>
+                      Add Seats
+                    </button>
+                    <button
+                      className="delete-action"
+                      onClick={() => open({ kind: "Delete Event", event })}
+                    >
+                      Delete Event
+                    </button>
                   </div>
                 </td>
               </tr>

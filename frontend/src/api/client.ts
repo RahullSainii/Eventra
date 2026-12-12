@@ -38,16 +38,19 @@ export async function request<T>(
   return response.json();
 }
 
-export function createSession(token: string, onExpired: () => void) {
+export function createSession(
+  token: string,
+  onExpired: (message?: string) => void,
+) {
   const controller = new AbortController();
   const { signal } = controller;
   function close() {
     controller.abort();
   }
-  function expire() {
+  function expire(message?: string) {
     if (signal.aborted) return;
     close();
-    onExpired();
+    onExpired(message);
   }
   async function send<T>(
     path: `/api/${string}`,
@@ -89,6 +92,7 @@ export function createSession(token: string, onExpired: () => void) {
     expire,
     post: <T>(path: `/api/${string}`, body?: unknown) =>
       write<T>("POST", path, body),
+    delete: (path: `/api/${string}`) => write<void>("DELETE", path),
     put: <T>(path: `/api/${string}`, body: unknown) =>
       write<T>("PUT", path, body),
   };

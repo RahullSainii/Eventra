@@ -11,7 +11,7 @@ import { useAuth } from "../auth/AuthProvider";
 
 export type Action =
   | { kind: "Create Event"; event?: never }
-  | { kind: "Edit Details"; event: EventRecord };
+  | { kind: "Edit Details" | "Add Seats" | "Delete Event"; event: EventRecord };
 const maxSeats = 2147483647;
 function localInput(iso?: string) {
   if (!iso) return "";
@@ -112,6 +112,35 @@ function metadata(data: FormData, event?: EventRecord): EventDetails | string {
       : date.toISOString();
   return { event_code, name, venue, category, starts_at, ticket_price };
 }
+function Inventory({ event }: { event: EventRecord }) {
+  const [value, setValue] = useState("");
+  return (
+    <>
+      <p>Current availability: {event.seats_available}</p>
+      <label>
+        Seats to add
+        <input
+          name="seats"
+          inputMode="numeric"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </label>
+      {whole(value) && Number(value) > 0 && (
+        <p>Estimated availability: {event.seats_available + Number(value)}</p>
+      )}
+      <small>
+        Bookings and cancellations can change availability before you confirm.
+      </small>
+    </>
+  );
+}
+const submitLabels = {
+  "Add Seats": "Confirm addition",
+  "Delete Event": "Confirm deletion",
+  "Edit Details": "Save changes",
+  "Create Event": "Save event",
+};
 export function EventDialog({
   action,
   close,
@@ -135,6 +164,14 @@ export function EventDialog({
     onError: (reason) => {
       busy.current = false;
       if (reason instanceof ApiError) {
+        if (reason.status === 403)
+          return api.expire(
+            "Administrator access changed. Please sign in again.",
+          );
+        if (reason.status === 409 && kind === "Delete Event")
+          return setError(
+            "Events with confirmed or cancelled bookings cannot be deleted. Booking history is preserved.",
+          );
         if (reason.status === 409)
           return setError("This event code is already in use.");
         if (reason.status === 404) {
@@ -158,6 +195,23 @@ export function EventDialog({
     if (busy.current) return;
     setError("");
     const data = new FormData(e.currentTarget);
+    if (kind === "Delete Event")
+      return send(async () => {
+        await api.delete(`/api/events/${event.id}`);
+        return "Event deleted.";
+      });
+    if (kind === "Add Seats") {
+      const value = read(data, "seats");
+      if (!whole(value) || Number(value) < 1)
+        return setError("Enter a whole number from 1 to 2,147,483,647.");
+      return send(async () => {
+        const result = await api.post<EventRecord>(
+          `/api/events/${event.id}/add-seats`,
+          { seats: Number(value) },
+        );
+        return `${result.name}: ${result.seats_available} seats available after addition.`;
+      });
+    }
     const details = metadata(data, event);
     if (typeof details === "string") return setError(details);
     if (event)
@@ -183,7 +237,24 @@ export function EventDialog({
     <Dialog title={kind} pending={pending} close={() => close()}>
       <form onSubmit={submit} className="admin-form">
         <fieldset disabled={pending}>
-          <Metadata event={event} />
+          {kind === "Add Seats" || kind === "Delete Event" ? (
+            <>
+              <div className="event-summary">
+                <strong>{event.name}</strong>
+                <code>{event.event_code}</code>
+              </div>
+              {kind === "Add Seats" ? (
+                <Inventory event={event} />
+              ) : (
+                <p>
+                  Deletion is permanent. Only events without booking history can
+                  be deleted.
+                </p>
+              )}
+            </>
+          ) : (
+            <Metadata event={event} />
+          )}
         </fieldset>
         {error && (
           <p className="error" role="alert">
@@ -194,8 +265,11 @@ export function EventDialog({
           <button type="button" disabled={pending} onClick={() => close()}>
             Cancel
           </button>
-          <button className="primary" disabled={pending}>
-            {event ? "Save changes" : "Save event"}
+          <button
+            className={kind === "Delete Event" ? "primary danger" : "primary"}
+            disabled={pending}
+          >
+            {submitLabels[kind]}
           </button>
         </div>
       </form>

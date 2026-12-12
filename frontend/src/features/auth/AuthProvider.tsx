@@ -17,7 +17,7 @@ type Session = {
 };
 type Auth = {
   session: Session | null;
-  expired: boolean;
+  expired: string;
   login: (credentials: Credentials, signal: AbortSignal) => Promise<void>;
   logout: () => void;
 };
@@ -39,7 +39,7 @@ function deadline(token: string) {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [expired, setExpired] = useState(false);
+  const [expired, setExpired] = useState("");
 
   async function login(credentials: Credentials, signal: AbortSignal) {
     const { access_token } = await request<LoginResult>("/api/auth/login", {
@@ -56,16 +56,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         queries: { retry: false },
       },
     });
-    const api = createSession(access_token, () => {
+    const api = createSession(access_token, (message) => {
       cache.clear();
       setSession(null);
-      setExpired(true);
+      setExpired(message ?? "Your session expired. Please sign in again.");
     });
     signal.addEventListener("abort", api.close, { once: true });
     try {
       const account = await api.get<Account>("/api/auth/me");
       signal.throwIfAborted();
-      setExpired(false);
+      setExpired("");
       setSession({ api, account, expiresAt, cache });
     } finally {
       signal.removeEventListener("abort", api.close);
@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     session?.api.close();
     session?.cache.clear();
     setSession(null);
-    setExpired(false);
+    setExpired("");
   }
 
   const api = session?.api;

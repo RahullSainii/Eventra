@@ -101,7 +101,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             </p>
           ) : !register && expired ? (
             <p role="status" className="notice">
-              Your session expired. Please sign in again.
+              {expired}
             </p>
           ) : null}
           <form noValidate onSubmit={submit} className="grid gap-5">
