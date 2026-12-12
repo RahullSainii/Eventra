@@ -1,6 +1,333 @@
 @import "@fontsource-variable/dm-sans/index.css";
 @import "tailwindcss";
+
 @theme {
   --font-sans: "DM Sans Variable", system-ui, sans-serif;
   --color-brand: #4f46e5;
+}
+body {
+  color: #14162d;
+  background: #fafaff;
+}
+button,
+a {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid #4f46e5;
+  outline-offset: 4px;
+}
+.brand {
+  font-size: 1.8rem;
+  font-weight: 800;
+  letter-spacing: -0.065em;
+  color: #151632;
+  line-height: 1;
+}
+.brand svg {
+  color: var(--color-brand);
+}
+.auth-layout {
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: 52% 48%;
+  padding: 22px;
+  background: white;
+}
+.auth-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(16px, 3vh, 44px) 7% 16px;
+}
+.form-area {
+  width: min(100%, 410px);
+  align-self: center;
+  margin: auto;
+  padding: 48px 0;
+}
+h1 {
+  font-size: clamp(2rem, 3.1vw, 2.75rem);
+  font-weight: 740;
+  line-height: 1.12;
+  letter-spacing: -0.057em;
+}
+.subtitle {
+  color: #596277;
+  line-height: 1.55;
+  margin: 12px 0 32px;
+}
+label {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 650;
+  margin-bottom: 8px;
+}
+.input-wrap {
+  display: flex;
+  align-items: center;
+  position: relative;
+  color: #68748b;
+}
+.input-wrap > svg {
+  position: absolute;
+  left: 16px;
+  width: 19px;
+  pointer-events: none;
+  stroke-width: 1.8;
+}
+input {
+  min-width: 0;
+  width: 100%;
+  height: 52px;
+  border: 1px solid #cfd5e1;
+  border-radius: 10px;
+  padding: 0 14px 0 46px;
+  color: #151632;
+  background: white;
+  box-shadow: 0 2px 3px #15245604;
+}
+#password {
+  padding-right: 52px;
+}
+input::placeholder {
+  color: #737d92;
+  font-size: 0.95rem;
+}
+input[aria-invalid="true"] {
+  border-color: #b91c1c;
+}
+input:focus-visible {
+  outline: 3px solid #e3e2ff;
+  outline-offset: 0;
+  border-color: var(--color-brand);
+}
+.reveal {
+  position: absolute;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+}
+.reveal:hover {
+  color: var(--color-brand);
+  background: #f7f7ff;
+}
+.reveal svg,
+.primary svg {
+  width: 20px;
+}
+.primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--color-brand);
+  font-weight: 650;
+  color: white;
+  min-height: 52px;
+  border-radius: 10px;
+  margin-top: 8px;
+  box-shadow: 0 3px 6px #3731a524;
+}
+.primary:hover {
+  background: #4338ca;
+}
+.primary:disabled {
+  cursor: wait;
+  background: #5954c6;
+}
+.switch {
+  text-align: center;
+  color: #596277;
+  margin-top: 28px;
+  font-size: 0.95rem;
+}
+a {
+  color: #4940d9;
+  font-weight: 680;
+}
+a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+nav a:not(.active) {
+  color: #475569;
+}
+.session-note {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #677187;
+  font-size: 0.82rem;
+}
+.error {
+  font-size: 0.9rem;
+  color: #b91c1c;
+  margin-top: 6px;
+}
+.notice {
+  background: #eff6ff;
+  color: #273784;
+  font-size: 0.93rem;
+  padding: 12px 15px;
+  border-radius: 9px;
+  margin-bottom: 20px;
+}
+.notice.error {
+  background: #fff1f2;
+  color: #991b1b;
+}
+dt {
+  font-size: 0.875rem;
+  color: #566176;
+  margin-bottom: 4px;
+}
+dd {
+  font-weight: 600;
+}
+.concert {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 26px;
+  background: #251b5b;
+  mask:
+    radial-gradient(circle at left 85%, transparent 16px, black 17px) intersect,
+    radial-gradient(circle at right 85%, transparent 16px, black 17px);
+}
+.concert::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url(/concert.jpg) 44% center/cover;
+  filter: hue-rotate(225deg) saturate(1.6) contrast(1.25);
+  z-index: -1;
+}
+.concert::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    160deg,
+    #4c34c953 8%,
+    transparent 54%,
+    #100c35aa 90%
+  );
+  z-index: -1;
+}
+.stub {
+  position: absolute;
+  inset: 85% 26px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: repeating-linear-gradient(
+      to right,
+      #ffffff99 0 8px,
+      transparent 8px 16px
+    )
+    top/100% 2px no-repeat;
+}
+.barcode {
+  width: 46%;
+  height: 35%;
+  background: repeating-linear-gradient(
+    to right,
+    white 0 2px,
+    transparent 2px 5px,
+    white 5px 6px,
+    transparent 6px 9px,
+    white 9px 13px,
+    transparent 13px 16px,
+    white 16px 17px,
+    transparent 17px 19px,
+    white 19px 22px,
+    transparent 22px 26px,
+    white 26px 28px,
+    transparent 28px 30px
+  );
+  opacity: 0.84;
+}
+@media (max-width: 900px) {
+  .auth-layout {
+    grid-template-columns: 58% 42%;
+    padding: 14px;
+  }
+  .auth-content {
+    padding-inline: 6%;
+  }
+}
+@media (max-width: 720px) {
+  .auth-layout {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+  .auth-content {
+    display: contents;
+  }
+  .brand {
+    font-size: 1.55rem;
+  }
+  .auth-layout .brand {
+    margin: 22px 6vw;
+    order: -2;
+  }
+  .brand svg {
+    width: 35px;
+    height: 35px;
+  }
+  .concert {
+    order: -1;
+    height: clamp(100px, 19svh, 190px);
+    margin: 0 6vw;
+    border-radius: 15px;
+    mask:
+      radial-gradient(circle at 82% top, transparent 8px, black 9px) intersect,
+      radial-gradient(circle at 82% bottom, transparent 8px, black 9px);
+  }
+  .concert::before {
+    background-position: center 57%;
+  }
+  .stub {
+    inset: 14px 0 14px 82%;
+    background: repeating-linear-gradient(#ffffff99 0 5px, transparent 5px 10px)
+      left/1px 100% no-repeat;
+  }
+  .barcode {
+    height: 76%;
+    width: 45%;
+    background-size: 100% 100%;
+    background-image: repeating-linear-gradient(
+      white 0 2px,
+      transparent 2px 4px,
+      white 4px 5px,
+      transparent 5px 7px,
+      white 7px 10px,
+      transparent 10px 14px
+    );
+  }
+  .form-area {
+    width: min(88vw, 440px);
+    padding: 32px 0;
+  }
+  .subtitle {
+    margin: 9px 0 24px;
+    font-size: 0.94rem;
+  }
+  .switch {
+    margin-top: 22px;
+  }
+  .session-note {
+    margin-bottom: 22px;
+  }
+}
+@media (max-height: 700px) and (max-width: 720px) {
+  .concert {
+    display: none;
+  }
 }
