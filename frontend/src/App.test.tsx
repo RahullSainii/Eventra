@@ -106,9 +106,10 @@ it.each(["user", "admin"])(
     const link = screen.queryByRole("link", { name: "Administration" });
     if (role === "admin") {
       expect(link).toBeVisible();
+      fetcher.mockResolvedValueOnce(Response.json([]));
       await user.click(link!);
       expect(
-        screen.getByRole("heading", { name: "Administrator access" }),
+        screen.getByRole("heading", { name: "Manage upcoming events" }),
       ).toBeVisible();
     } else {
       expect(link).toBeNull();

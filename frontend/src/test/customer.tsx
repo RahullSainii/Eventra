@@ -19,7 +19,7 @@ export function change(label: string, value: string) {
 export function click(name: string) {
   fireEvent.click(screen.getByRole("button", { name }));
 }
-export async function customer() {
+export async function customer(role: "user" | "admin" = "user") {
   const claims = btoa(
     JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 900 }),
   );
@@ -29,7 +29,7 @@ export async function customer() {
       Response.json({ access_token: "h." + claims + ".s" }),
     )
     .mockResolvedValueOnce(
-      Response.json({ id: "user", role: "user", email: "reader@example.com" }),
+      Response.json({ id: "user", role, email: "reader@example.com" }),
     );
   vi.stubGlobal("fetch", fetcher);
   render(
