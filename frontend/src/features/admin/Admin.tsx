@@ -1,3 +1,4 @@
+import "./admin.css";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import type { EventRecord } from "../../api/contracts";
@@ -85,8 +86,8 @@ export function Admin() {
                   <span>{event.venue}</span>
                   <small>{localTime(event.starts_at)}</small>
                 </td>
-                <td>{inr(event.ticket_price)}</td>
-                <td>
+                <td data-label="Ticket price">{inr(event.ticket_price)}</td>
+                <td data-label="Available">
                   <span
                     className={event.seats_available ? "inventory" : "sold"}
                   >
@@ -94,7 +95,11 @@ export function Admin() {
                   </span>
                 </td>
                 <td>
-                  <div className="row-actions">
+                  <div
+                    className="row-actions"
+                    role="group"
+                    aria-label={event.name}
+                  >
                     <button
                       onClick={() => open({ kind: "Edit Details", event })}
                     >

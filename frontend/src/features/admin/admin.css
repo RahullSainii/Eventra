@@ -1,0 +1,231 @@
+.management-title,
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.management-title {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.management-title .primary {
+  width: auto;
+  height: 46px;
+}
+.management table {
+  margin-top: 22px;
+  width: 100%;
+  background: white;
+  border: 1px solid #dfe4ef;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  text-align: left;
+  font-size: 0.93rem;
+  font-variant-numeric: tabular-nums;
+}
+.management th,
+.management td {
+  padding: 18px 14px;
+  border-bottom: 1px solid #e6e9f1;
+}
+.management tr:last-child :is(th, td) {
+  border-bottom: none;
+}
+.management thead th {
+  background: #edf0f8;
+  color: #505b74;
+  font-size: 0.82rem;
+  padding-block: 13px;
+  font-weight: 650;
+}
+.management tbody tr:hover {
+  background: #fafaff;
+}
+.management table strong {
+  font-size: 1rem;
+  letter-spacing: -0.01em;
+}
+.management table small {
+  display: block;
+  font-weight: 450;
+  font-size: 0.82rem;
+  color: #58637a;
+  margin-top: 4px;
+}
+.management th:first-child {
+  padding-left: 22px;
+}
+.management td[data-label] {
+  white-space: nowrap;
+  font-weight: 650;
+}
+.inventory,
+.sold {
+  display: inline-block;
+  border-radius: 7px;
+  padding: 4px 10px;
+  color: #11644f;
+  background: #e7f8f2;
+  font-size: 0.86rem;
+}
+.sold {
+  background: #f0f1f5;
+  color: #535d75;
+}
+.management :is(td, th):last-child {
+  width: 1%;
+}
+.row-actions button {
+  white-space: nowrap;
+  min-height: 40px;
+  border: 1px solid #dfe2ef;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 650;
+  padding: 0 11px;
+  color: #423bb5;
+}
+.row-actions button:hover {
+  background: #eeefff;
+}
+.row-actions .delete-action {
+  color: #ae2439;
+  border-color: transparent;
+}
+.row-actions .delete-action:hover {
+  background: #fff1f2;
+}
+.management > .notice {
+  margin-top: 18px;
+}
+.management dialog:has(.metadata) {
+  width: min(530px, 94vw);
+}
+.admin-form fieldset {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+.metadata {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.metadata .wide {
+  grid-column: 1/-1;
+}
+.admin-form label {
+  margin: 0;
+}
+.admin-form input {
+  padding: 0 12px;
+  height: 44px;
+  margin-top: 5px;
+  font-weight: 450;
+}
+.metadata p {
+  font-size: 0.82rem;
+  color: #59647b;
+  align-self: center;
+  margin-top: 6px;
+}
+.admin-form .event-summary {
+  display: grid;
+  margin: 0;
+  gap: 4px;
+}
+.management dialog .actions .primary {
+  margin: 0;
+  width: auto;
+}
+.management dialog .danger:hover {
+  background: #971d30;
+}
+@media (max-width: 1050px) {
+  .management table,
+  .management tbody {
+    display: block;
+  }
+  .management thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .management tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 18px;
+    padding: 18px;
+  }
+  .management tbody tr + tr {
+    border-top: 1px solid #dfe4ef;
+  }
+  .management tbody :is(td, th, th:first-child, td:last-child) {
+    display: block;
+    padding: 0;
+    border: none;
+    width: auto;
+  }
+  .management td[data-label]::before {
+    content: attr(data-label);
+    font-size: 0.81rem;
+    font-weight: 500;
+    color: #59647b;
+    margin-right: 10px;
+  }
+  .management td:last-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 680px) {
+  .site-header:has(a[href="/admin"]) .customer-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .site-header:has(a[href="/admin"]) .customer-nav a {
+    justify-content: center;
+    min-height: 42px;
+  }
+  .management .management-title h1 {
+    font-size: 1.55rem;
+  }
+  .management .management-title .primary {
+    width: 100%;
+  }
+  .management tbody tr {
+    padding: 16px;
+    gap: 10px;
+  }
+  .management th,
+  .management td:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  .management td[data-label]::before {
+    display: block;
+    margin-bottom: 4px;
+  }
+  .row-actions {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .row-actions button {
+    padding: 0 7px;
+    font-size: 0.8rem;
+    flex: auto;
+  }
+  .admin-form input {
+    font-size: 16px;
+  }
+}
+@media (max-width: 450px) {
+  .metadata {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
