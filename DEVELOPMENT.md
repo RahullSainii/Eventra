@@ -21,7 +21,7 @@ $accountId = Read-Host "Development account UUID"
 .\.venv\Scripts\python dev.py promote $accountId
 ```
 
-Return focus to the browser or sign in again. Only a trusted local operator should run this command. Administration currently verifies role access only.
+Return focus to the browser or sign in again. Only a trusted local operator should run this command. Administration manages upcoming events, including seat additions and deletion of events without booking history.
 
 Optional fictional demo fixtures can be inserted with `.\.venv\Scripts\python dev.py seed`. Fifteen events use DEMO-prefixed codes. Twelve series receive a new occurrence on reseeding after their previous start. The three original sample codes are insert-once. Existing rows, dates and inventory are preserved.
 
