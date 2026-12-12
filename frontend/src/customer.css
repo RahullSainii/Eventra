@@ -131,17 +131,36 @@ dialog header {
   color: #4338ca;
   background: #f4f4ff;
 }
-.filters details, .filters details[open]::details-content {
+.filters details,
+.filters details[open]::details-content {
   display: contents;
 }
-.filters details:not([open])::details-content {display:none}
-.confirmed,.cancelled{flex-shrink:0}
-.ticket .card-body>div:first-child{flex-wrap:wrap}
-.ticket .reference code{display:block}
-.quantity{flex-wrap:wrap;gap:8px}
-.quantity input:focus{width:110px}
-.quantity>div:last-child{max-width:100%}
-.quantity button{flex-shrink:0}
+.filters details:not([open])::details-content {
+  display: none;
+}
+.confirmed,
+.cancelled {
+  flex-shrink: 0;
+}
+.ticket .card-body > div:first-child {
+  flex-wrap: wrap;
+}
+.ticket .reference code {
+  display: block;
+}
+.quantity {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.quantity input:focus {
+  width: 110px;
+}
+.quantity > div:last-child {
+  max-width: 100%;
+}
+.quantity button {
+  flex-shrink: 0;
+}
 .filters .ranges {
   grid-column: 1/-1;
   grid-row: 2;
