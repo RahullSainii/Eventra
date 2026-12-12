@@ -4,11 +4,75 @@ import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, MapPin, Ticket } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
 import { inr, localTime, useNow } from "../../lib/display";
-import type { HistoryEntry } from "../../api/contracts";
+import type { Booking, HistoryEntry } from "../../api/contracts";
+import { Dialog } from "../../components/Dialog";
+import { useTicketMutation } from "./useTicketMutation";
+
+function CancelDialog({
+  entry,
+  close,
+  done,
+}: {
+  entry: HistoryEntry;
+  close: () => void;
+  done: () => void;
+}) {
+  const { api } = useAuth().session!;
+  const started =
+    useNow([entry.event.starts_at]) >= Date.parse(entry.event.starts_at);
+  const { mutate, isPending, error, uncertain } = useTicketMutation(
+    async () => {
+      const result = await api.post<Booking>(
+        `/api/bookings/${entry.id}/cancel`,
+      );
+      done();
+      return result;
+    },
+  );
+  return (
+    <Dialog title="Cancel booking?" close={close} pending={isPending}>
+      <div className="event-summary">
+        <strong>{entry.event.name}</strong>
+        <p>{localTime(entry.event.starts_at)}</p>
+        <p>
+          {entry.tickets} {entry.tickets === 1 ? "ticket" : "tickets"} ·{" "}
+          {entry.event.venue}
+        </p>
+      </div>
+      {error ? (
+        <p className="notice error" role="alert">
+          {uncertain
+            ? "We couldn't verify the cancellation. Check your booking status before retrying."
+            : error.message}
+        </p>
+      ) : started ? (
+        <p role="alert">This event has started.</p>
+      ) : (
+        <>
+          <p>This will release your tickets. You can’t undo this action.</p>
+          <div className="actions">
+            <button disabled={isPending} onClick={close}>
+              Keep tickets
+            </button>
+            <button
+              className="primary danger"
+              disabled={isPending}
+              onClick={() => mutate(undefined)}
+            >
+              {isPending ? "Cancelling…" : "Confirm cancellation"}
+            </button>
+          </div>
+        </>
+      )}
+    </Dialog>
+  );
+}
 
 export function MyBookings() {
   const { api } = useAuth().session!;
   const [filter, setFilter] = useState("All");
+  const [selected, setSelected] = useState<HistoryEntry | null>(null);
+  const [success, setSuccess] = useState(false);
   const history = useQuery({
     queryKey: ["bookings"],
     queryFn: ({ signal }) =>
@@ -26,6 +90,22 @@ export function MyBookings() {
     <main className="catalogue history">
       <h1>My bookings</h1>
       <p className="subtitle">Your tickets and booking history.</p>
+      {success && (
+        <p className="notice" role="status">
+          Booking cancelled.
+        </p>
+      )}
+      {selected && (
+        <CancelDialog
+          entry={selected}
+          close={() => setSelected(null)}
+          done={() => {
+            setSelected(null);
+            setSuccess(true);
+            setFilter("All");
+          }}
+        />
+      )}
       {history.isPending ? (
         <p role="status">Loading bookings…</p>
       ) : history.isError ? (
@@ -84,6 +164,18 @@ export function MyBookings() {
                   {row.tickets} {row.tickets === 1 ? "ticket" : "tickets"}
                 </span>
                 <strong>{inr(row.total_price)}</strong>
+                {row.status === "confirmed" && upcoming(row) && (
+                  <button
+                    className="cancel-action"
+                    disabled={history.isFetching}
+                    onClick={() => {
+                      setSuccess(false);
+                      setSelected(row);
+                    }}
+                  >
+                    Cancel booking
+                  </button>
+                )}
               </div>
             </article>
           ))}
