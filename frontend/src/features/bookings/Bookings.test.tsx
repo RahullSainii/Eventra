@@ -1,5 +1,6 @@
 import { screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
 import { event, customer, click, change } from "../../test/customer";
 import { inr } from "../../lib/display";
 const entry = {
@@ -10,6 +11,20 @@ const entry = {
   total_price: "29.95",
   booked_at: "2025-01-01T10:00:00Z",
 };
+
+it("returns keyboard focus to the trigger when the native dialog is dismissed", async () => {
+  const user = userEvent.setup();
+  const api = await customer();
+  api.mockResolvedValueOnce(Response.json([event]));
+  await user.click(screen.getByRole("link", { name: "Discover Events" }));
+  const trigger = await screen.findByRole("button", { name: "Book tickets" });
+  trigger.focus();
+  await user.keyboard("{Enter}");
+  const dialog = screen.getByRole("dialog");
+  within(dialog).getByRole("button", { name: "Close" }).focus();
+  fireEvent(dialog, new Event("cancel", { cancelable: true }));
+  expect(trigger).toHaveFocus();
+});
 
 async function openBooking() {
   const api = await customer();
