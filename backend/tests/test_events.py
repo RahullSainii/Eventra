@@ -177,6 +177,32 @@ def test_list_events_without_bearer_token_returns_only_authentication_error(admi
     assert response.json() == {"detail": "Not authenticated"}
 
 
+def test_event_search_requires_authentication():
+    with TestClient(app) as client:
+        response = client.get("/api/events/search", params={"name": "Conference"})
+    assert response.status_code == 401, response.text
+
+
+@pytest.mark.parametrize(
+    ("params", "detail"),
+    [
+        ({"date_from": "2030-01-02", "date_to": "2030-01-01"}, "date_from must be on or before date_to."),
+        ({"min_price": "10.01", "max_price": "10.00"}, "min_price must be less than or equal to max_price."),
+    ],
+    ids=["dates", "prices"],
+)
+def test_event_search_rejects_reversed_ranges(customer_client, params, detail):
+    response = customer_client.get("/api/events/search", params=params)
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"] == detail
+
+
+def test_event_search_returns_empty_list_for_no_matches(customer_client, existing_event):
+    response = customer_client.get("/api/events/search", params={"name": f"Missing-{uuid4().hex}"})
+    assert response.status_code == 200, response.text
+    assert response.json() == []
+
+
 @pytest.mark.parametrize("field", ["name", "venue"])
 def test_customer_searches_upcoming_events_by_one_case_insensitive_partial_field(
     admin_client, customer_client, event, field
