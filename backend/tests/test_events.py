@@ -570,6 +570,64 @@ def test_booking_total_survives_event_price_update(database_url, admin_client, c
     assert prices == (Decimal("75.25"), original_total)
 
 
+MAX_CAPACITY = 2_147_483_647
+
+
+@pytest.fixture
+def last_seat_booking(admin_client, customer_client, event):
+    created = admin_client.post("/api/events", json={**event, "seats_available": 1})
+    assert created.status_code == 201, created.text
+    booked = customer_client.post(f"/api/events/{created.json()['id']}/book", json={"tickets": 1})
+    assert booked.status_code == 201, booked.text
+    return booked.json()
+
+
+@pytest.mark.parametrize(
+    ("addition", "expected_status", "available"),
+    [
+        pytest.param(MAX_CAPACITY, 422, 0, id="exceeds-limit"),
+        pytest.param(MAX_CAPACITY - 1, 200, MAX_CAPACITY - 1, id="exact-limit"),
+    ],
+)
+def test_add_seats_reserves_capacity_for_cancellation(
+    database_url, admin_client, customer_client, last_seat_booking, addition, expected_status, available
+):
+    event, booking = cancellation_state(database_url, last_seat_booking)
+    assert event["seats_available"] == 0
+    assert (booking["status"], booking["tickets"]) == ("confirmed", 1)
+
+    response = admin_client.post(f"/api/events/{event['id']}/add-seats", json={"seats": addition})
+    after_addition = cancellation_state(database_url, last_seat_booking)
+    assert response.status_code == expected_status, response.text
+    if expected_status == 422:
+        detail = response.json()["detail"].lower()
+        assert "capacity" in detail and "limit" in detail
+    assert after_addition == ({**event, "seats_available": available}, booking)
+
+    cancelled = customer_client.post(f"/api/bookings/{booking['id']}/cancel")
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancellation_state(database_url, last_seat_booking) == (
+        {**event, "seats_available": available + 1},
+        {**booking, "status": "cancelled"},
+    )
+
+
+def test_add_seats_excludes_cancelled_tickets_from_capacity(
+    database_url, admin_client, customer_client, last_seat_booking
+):
+    cancelled = customer_client.post(f"/api/bookings/{last_seat_booking['id']}/cancel")
+    assert cancelled.status_code == 200, cancelled.text
+    event, booking = cancellation_state(database_url, last_seat_booking)
+    assert event["seats_available"] == 1
+    assert booking["status"] == "cancelled"
+
+    response = admin_client.post(f"/api/events/{event['id']}/add-seats", json={"seats": MAX_CAPACITY - 1})
+    assert response.status_code == 200, response.text
+    assert cancellation_state(database_url, last_seat_booking) == (
+        {**event, "seats_available": MAX_CAPACITY}, booking
+    )
+
+
 @pytest.mark.parametrize("initial", [2, 0], ids=["increment", "reopen-sold-out"])
 def test_add_seats_increases_availability(database_url, admin_client, event, initial):
     created = admin_client.post("/api/events", json={**event, "seats_available": initial})
