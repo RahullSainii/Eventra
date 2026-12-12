@@ -1,6 +1,10 @@
-from fastapi import FastAPI, HTTPException, status
+from typing import Literal
+from uuid import UUID
+
+from fastapi import Depends, FastAPI, HTTPException, status
 from pydantic import BaseModel, SecretStr
 
+from backend.auth import get_current_user
 from backend.bookings import router as bookings_router
 from backend.events import router as events_router
 from backend.login import authenticate
@@ -10,6 +14,17 @@ from backend.registration import create_account
 app = FastAPI()
 app.include_router(events_router)
 app.include_router(bookings_router)
+
+
+class CurrentAccount(BaseModel):
+    id: UUID
+    email: str
+    role: Literal["user", "admin"]
+
+
+@app.get("/api/auth/me")
+def current_account(account=Depends(get_current_user)) -> CurrentAccount:
+    return CurrentAccount(id=account.id, email=account.email, role=account.role)
 
 
 class Credentials(BaseModel):
