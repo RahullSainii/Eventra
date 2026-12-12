@@ -24,7 +24,12 @@ class Credentials(BaseModel):
 @app.post("/api/auth/register", status_code=status.HTTP_201_CREATED)
 def register(request: Credentials) -> dict[str, str]:
     email = request.normalized_email
-    account_id = create_account(email, request.password.get_secret_value())
+    password = request.password.get_secret_value()
+    if not email:
+        raise HTTPException(422, detail="Email is required.")
+    if not password:
+        raise HTTPException(422, detail="Password is required.")
+    account_id = create_account(email, password)
     if account_id is None:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Email is already registered.")
     return {"id": str(account_id), "email": email}
