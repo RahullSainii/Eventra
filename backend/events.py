@@ -3,15 +3,15 @@ from decimal import Decimal
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from psycopg.errors import NumericValueOutOfRange, UniqueViolation
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from psycopg.errors import ForeignKeyViolation, NumericValueOutOfRange, UniqueViolation
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DataError, IntegrityError
 
 from backend.auth import get_current_user, require_admin
-from backend.database import events, get_engine
+from backend.database import bookings, events, get_engine
 
 
 router = APIRouter(prefix="/api/events")
@@ -139,6 +139,31 @@ def update_event(event_id: UUID, event: EventUpdate) -> EventResponse:
         if isinstance(cause, UniqueViolation) and cause.diag.constraint_name == "events_event_code_key":
             raise HTTPException(status.HTTP_409_CONFLICT, detail="Event code already exists.") from error
         raise
+
+
+@router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_admin)])
+def delete_event(event_id: UUID) -> Response:
+    lock_event = select(events.c.id).where(events.c.id == event_id).with_for_update()
+    has_history = select(select(bookings.c.id).where(bookings.c.event_id == event_id).exists())
+    conflict_detail = "Events with booking history cannot be deleted."
+    try:
+        with get_engine().begin() as connection:
+            if connection.execute(lock_event).scalar_one_or_none() is None:
+                raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Event not found.")
+            # A booking may have committed while this transaction waited for the event lock.
+            if connection.execute(has_history).scalar_one():
+                raise HTTPException(status.HTTP_409_CONFLICT, detail=conflict_detail)
+            connection.execute(events.delete().where(events.c.id == event_id))
+    except IntegrityError as error:
+        cause = error.orig
+        if (
+            isinstance(cause, ForeignKeyViolation)
+            and cause.diag.table_name == "bookings"
+            and cause.diag.constraint_name == "bookings_event_id_fkey"
+        ):
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=conflict_detail) from error
+        raise
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/{event_id}/add-seats", dependencies=[Depends(require_admin)])
