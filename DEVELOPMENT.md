@@ -23,7 +23,7 @@ $accountId = Read-Host "Development account UUID"
 
 Return focus to the browser or sign in again. Only a trusted local operator should run this command. Administration currently verifies role access only.
 
-Optional demo fixtures can be inserted with `.\.venv\Scripts\python dev.py seed`. Three clearly marked development events are inserted once per event code. Repeating the command preserves existing rows, dates and inventory. Event screens are planned for a later slice.
+Optional fictional demo fixtures can be inserted with `.\.venv\Scripts\python dev.py seed`. Fifteen events use DEMO-prefixed codes. Twelve series receive a new occurrence on reseeding after their previous start. The three original sample codes are insert-once. Existing rows, dates and inventory are preserved.
 
 Stop both servers with Ctrl+C in their terminals. Use `docker compose -f compose.dev.yaml stop` to stop PostgreSQL while retaining data.
 
@@ -41,6 +41,21 @@ npm --prefix frontend run build
 ```
 
 ## Visual assets
+
+Category photography under frontend/public/events is downloaded from Unsplash under the [Unsplash License](https://unsplash.com/license). These are category illustrations. Source links by filename follow.
+
+- [music.jpg](https://images.unsplash.com/photo-1501386761578-eac5c94b800a?w=960&h=540&fit=crop&q=82&fm=jpg)
+- [tech.jpg](https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=960&h=540&fit=crop&q=82&fm=jpg)
+- [art.jpg](https://images.unsplash.com/photo-1452860606245-08befc0ff44b?w=960&h=540&fit=crop&q=82&fm=jpg)
+- [sports.jpg](https://images.unsplash.com/photo-1546519638-68e109498ffc?w=960&h=540&fit=crop&q=82&fm=jpg)
+- [food.jpg](https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=960&h=540&fit=crop&q=82&fm=jpg)
+- [theatre.jpg](https://images.unsplash.com/photo-1507924538820-ede94a04019d?w=960&h=540&fit=crop&q=82&fm=jpg)
+- [outdoors.jpg](https://images.unsplash.com/photo-1552674605-db6ffd4facb5?w=960&h=540&fit=crop&q=82&fm=jpg)
+- [comedy.jpg](https://images.unsplash.com/photo-1478737270239-2f02b77fc618?w=960&h=540&fit=crop&q=82&fm=jpg)
+- [jazz.jpg](https://images.unsplash.com/photo-1415201364774-f6f0bb35f28f?w=960&h=540&fit=crop&q=82&fm=jpg)
+- [dance.jpg](https://images.unsplash.com/photo-1508700929628-666bc8bd84ea?w=960&h=540&fit=crop&q=82&fm=jpg)
+- [film.jpg](https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=960&h=540&fit=crop&q=82&fm=jpg)
+- [photo.jpg](https://images.unsplash.com/photo-1452587925148-ce544e77e70d?w=960&h=540&fit=crop&q=82&fm=jpg)
 
 - The Eventra ticket emblem and ticket layout were created for this project with OpenAI Codex. The barcode is decorative.
 - The [concert photograph](https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=1600&q=85&fit=crop&fm=jpg) is bundled as frontend/public/concert.jpg under the [Unsplash License](https://unsplash.com/license). CSS applies a color treatment and a responsive crop.

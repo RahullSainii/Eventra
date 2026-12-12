@@ -49,11 +49,14 @@ export function createSession(token: string, onExpired: () => void) {
     close();
     onExpired();
   }
-  async function get<T>(path: `/api/${string}`): Promise<T> {
+  async function get<T>(
+    path: `/api/${string}`,
+    querySignal?: AbortSignal,
+  ): Promise<T> {
     signal.throwIfAborted();
     try {
       const result = await request<T>(path, {
-        signal,
+        signal: querySignal ? AbortSignal.any([signal, querySignal]) : signal,
         headers: { Authorization: "Bearer " + token },
       });
       signal.throwIfAborted();

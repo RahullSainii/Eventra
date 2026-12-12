@@ -35,8 +35,36 @@ def seed(connection):
         ("DEMO-TECH", "Demo · Design Week", "Studio One", "Conference", 1200, 0),
         ("DEMO-ART", "Demo · Print Workshop", "Art House", "Workshop", 350, 12),
     ]
-    for index, (code, name, venue, category, price, seats) in enumerate(events, 1):
-        start = datetime.now(timezone.utc) + timedelta(days=7 * index)
+    series = [
+        ("SKY", "Skyline Sound Festival", "Riverfront Arena, Mumbai", "Music", "1499.50", 84),
+        ("FORM", "Form & Future Summit", "Meridian Centre, Bengaluru", "Conference", "2499", 7),
+        ("PAINT", "Watercolour Sundays", "Pine Studio, Pune", "Art", "650", 22),
+        ("HOOPS", "City Basketball Finals", "East Court, Delhi", "Sports", "499", 0),
+        ("TABLE", "The Coastal Table", "Palm House, Kochi", "Food", "1899", 4),
+        ("STAGE", "Letters from the Monsoon", "Lotus Theatre, Chennai", "Theatre", "850", 62),
+        ("RUN", "Lakeside Sunrise 5K", "Lake Park, Hyderabad", "Running", "0", 128),
+        ("MIC", "Off Script Comedy Club", "The Attic, Mumbai", "Comedy", "399", 8),
+        ("BLUE", "Blue Hour Quartet", "The Loft, Kolkata", "Jazz", "999.95", 34),
+        ("MOVE", "Rhythm in Motion", "Cedar Stage, Delhi", "Dance", "750", 0),
+        ("FRAME", "Midnight Shorts Festival", "West End Cinema, Pune", "Film", "299", 70),
+        ("LENS", "Old Town Photo Walk", "Market Square, Jaipur", "Photography", "450", 6),
+    ]
+    now = datetime.now(timezone.utc)
+    for index, (code, name, venue, category, price, seats) in enumerate(series + events, 1):
+        start = (now + timedelta(days=index * 2)).replace(
+            hour=1 if category in ("Running", "Photography") else 13,
+            minute=0, second=0, microsecond=0,
+        )
+        # Add a fresh occurrence only when the previous one has passed.
+        if index <= len(series):
+            prefix = f"DEMO-{code}-"
+            upcoming = connection.execute(
+                "SELECT 1 FROM events WHERE starts_with(event_code, %s) AND starts_at > now()",
+                (prefix,),
+            ).fetchone()
+            if upcoming:
+                continue
+            code = prefix + start.strftime("%Y%m%d")
         connection.execute(
             """INSERT INTO events
                (id, event_code, name, venue, category, ticket_price, seats_available, starts_at)
