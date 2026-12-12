@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, createMemoryRouter, RouterProvider } from "react-router";
 import { expect, it, vi } from "vitest";
 import { App } from "./App";
 
@@ -151,4 +151,24 @@ it("discards a late login after leaving the form", async () => {
   await act(async () => resolve(Response.json({ access_token: token() })));
   expect(screen.getByRole("heading", { name: "Create account" })).toBeVisible();
   expect(fetcher).toHaveBeenCalledTimes(1);
+});
+it("redirects an authenticated customer navigating directly to administration without fetching events", async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ access_token: token() }))
+    .mockResolvedValueOnce(Response.json(account));
+  vi.stubGlobal("fetch", fetcher);
+  const router = createMemoryRouter([{ path: "*", element: <App /> }], {
+    initialEntries: ["/login"],
+  });
+  render(<RouterProvider router={router} />);
+  submit();
+  await screen.findByText(email);
+  await act(async () => {
+    await router.navigate("/admin");
+  });
+  expect(router.state.location.pathname).toBe("/account");
+  expect(screen.getByRole("heading", { name: "My account" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Create Event" })).toBeNull();
+  expect(fetcher).toHaveBeenCalledTimes(2);
 });
