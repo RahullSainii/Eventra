@@ -1,11 +1,33 @@
 from uuid import uuid4
 
 import psycopg
+import pytest
 from argon2 import PasswordHasher, extract_parameters
 from argon2.low_level import Type
 from fastapi.testclient import TestClient
 
 from backend.main import app
+
+
+@pytest.mark.parametrize(
+    ("email", "password"),
+    [
+        pytest.param("", "Example-only-passphrase1!", id="empty-email"),
+        pytest.param(" \t\n", "Example-only-passphrase1!", id="blank-email"),
+        pytest.param(f"reader-{uuid4().hex}@example.com", "", id="empty-password"),
+    ],
+)
+def test_registration_rejects_empty_credentials_without_creating_account(database_url, email, password):
+    def matching_accounts():
+        with psycopg.connect(database_url, connect_timeout=5) as connection:
+            return connection.execute(
+                "SELECT id FROM users WHERE email IN (%s, %s)", (email, email.strip().lower())
+            ).fetchall()
+
+    before = matching_accounts()
+    with TestClient(app) as client:
+        response = client.post("/api/auth/register", json={"email": email, "password": password})
+    assert (response.status_code, matching_accounts()) == (422, before)
 
 
 def test_register_with_email_and_password_returns_created_account():
