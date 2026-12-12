@@ -1,0 +1,19 @@
+name: eventra-dev
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: eventra
+      POSTGRES_DB: eventra_dev
+      POSTGRES_PASSWORD: ${EVENTRA_DB_PASSWORD:?Run dev.py setup}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - eventra_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eventra -d eventra_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  eventra_data: {}

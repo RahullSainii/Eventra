@@ -1,0 +1,6 @@
+@import "@fontsource-variable/dm-sans/index.css";
+@import "tailwindcss";
+@theme {
+  --font-sans: "DM Sans Variable", system-ui, sans-serif;
+  --color-brand: #4f46e5;
+}
