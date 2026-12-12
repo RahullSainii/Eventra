@@ -67,6 +67,39 @@ def login_token(database_url):
                 connection.execute("DELETE FROM users WHERE id = %s", (account_id,))
 
 
+def test_current_account_exposes_only_public_fields_and_tracks_role(login_token, database_url):
+    account_id, token = login_token
+    expected = {"id": str(account_id), "email": "token-regression@example.com"}
+    with TestClient(app, headers={"Authorization": f"Bearer {token}"}) as client:
+        customer = client.get("/api/auth/me")
+        assert customer.status_code == 200
+        assert customer.json() == {**expected, "role": "user"}
+        with psycopg.connect(database_url) as connection:
+            connection.execute("UPDATE users SET role = 'admin' WHERE id = %s", (account_id,))
+        admin = client.get("/api/auth/me")
+        assert admin.status_code == 200
+        assert admin.json() == {**expected, "role": "admin"}
+
+
+@pytest.mark.parametrize("case", ["missing", "invalid", "expired", "deleted"])
+def test_current_account_rejects_unauthorized_requests(login_token, database_url, case):
+    account_id, token = login_token
+    if case == "expired":
+        key = os.environ["JWT_SECRET"]
+        claims = jwt.decode(token, key, algorithms=["HS256"], audience="event-ticket-api")
+        token = jwt.encode({**claims, "iat": 1, "exp": 901}, key, algorithm="HS256")
+    elif case == "deleted":
+        with psycopg.connect(database_url) as connection:
+            connection.execute("DELETE FROM users WHERE id = %s", (account_id,))
+    elif case == "invalid":
+        token = "invalid"
+    headers = {} if case == "missing" else {"Authorization": f"Bearer {token}"}
+    with TestClient(app) as client:
+        response = client.get("/api/auth/me", headers=headers)
+    assert response.status_code == 401
+    assert set(response.json()) == {"detail"}
+
+
 def assert_token_is_rejected(token):
     with TestClient(protected_app, raise_server_exceptions=False) as client:
         response = client.get("/protected", headers={"Authorization": f"Bearer {token}"})
