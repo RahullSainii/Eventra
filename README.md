@@ -100,6 +100,23 @@ One Python application owns authentication, events and bookings. PostgreSQL stor
 
 ## My AI Usage
 
+### Personal Reflection
+
+Throughout the development of Eventra, I used OpenAI Codex for implementation, automated testing, debugging and code refinement, while ChatGPT assisted with architectural planning and technical reviews.
+
+Rather than generating the entire application through a single prompt, I adopted an incremental Red-Green-Refactor approach. I reviewed development checkpoints, evaluated proposed solutions, examined reported test results and directed the next implementation stages.
+
+One particularly valuable example was the inventory overflow issue identified during the backend audit. Although individual inputs were validated, increasing available seats could exceed the supported total capacity when confirmed bookings were considered. Addressing this issue demonstrated the importance of protecting business invariants rather than relying solely on input validation.
+
+The development process helped me understand the importance of PostgreSQL row-level locking, transaction atomicity, consistent lock ordering, historical price preservation and concurrency testing. On the frontend, it highlighted challenges involving duplicate submissions, session isolation, monetary precision and accessibility.
+
+A key takeaway was that AI-generated code should not be considered correct simply because it compiles or passes existing tests. Automated regression tests, independent database verification and real browser workflows provided stronger evidence of correctness.
+
+In future projects, I would establish business invariants earlier, introduce full-stack integration testing sooner and maintain AI conversation records continuously throughout development.
+
+I view AI as a development collaborator rather than a replacement for engineering judgment. Understanding, evaluating and taking responsibility for the resulting implementation remains essential.
+
+
 OpenAI Codex assisted with requirements analysis, test design, implementation, refactoring, debugging, browser verification and documentation. The workflow included review checkpoints before implementing approved failing tests. Examples include testing duplicate registration, coordinating PostgreSQL transactions and checking stale inventory in two browser contexts. AI-assisted commits identify Codex in the co-author trailer. ChatGPT was also used for assessment planning. The [history directory](prompts/) is pending final collection.
 
 **Applicant reflection — complete before submission.** Which recommendation did you accept or challenge, and why? Where did reviewing a failing test or a database result change your decision? What did AI speed up, what required extra verification, and what would you do differently?
