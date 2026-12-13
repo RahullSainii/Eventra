@@ -1,2 +1,3 @@
 prompts/codex/*.jsonl -text -diff
+prompts/codex-final/*.jsonl -text -diff
 prompts/attachments/** -text -diff

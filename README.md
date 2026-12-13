@@ -45,7 +45,11 @@ In a second terminal run `npm --prefix frontend run dev`. Open [Eventra](http://
 
 ## Verification
 
-The Windows clean installation passed **154 distinct automated tests** across 107 backend tests, 42 frontend tests and five Playwright workflows in Chrome. Backend coverage was 96.79% for statements and 88.24% for branches. Firefox and WebKit could not launch on the test host. The accessibility checks were limited, and hosted GitHub Actions and the POSIX instructions remain unverified. See the [test report](docs/TEST-REPORT.md) for the scope and temporary port changes.
+**Local verification (Windows).** A clean installation passed **154 distinct automated tests** across 107 backend tests, 42 frontend tests and five Playwright workflows in Chrome. Backend coverage was 96.79% for statements and 88.24% for branches.
+
+**Hosted CI.** [GitHub Actions run 49071467102](https://github.com/RahullSainii/Eventra/actions/runs/49071467102) passed the PostgreSQL integration tests, frontend tests, TypeScript checks, ESLint and production build. Playwright ran locally only.
+
+Firefox and WebKit could not launch on the test host. Accessibility checks were limited, and the POSIX instructions remain unverified. See the [test report](docs/TEST-REPORT.md) for the scope and temporary port changes.
 
 In a separate terminal, activate the virtual environment with `.\.venv\Scripts\Activate.ps1` or `. .venv/bin/activate` on POSIX. If PowerShell blocks activation, substitute `.\.venv\Scripts\python` for `python` below.
 
@@ -100,6 +104,8 @@ One Python application owns authentication, events and bookings. PostgreSQL stor
 
 ## My AI Usage
 
+[AI conversation records](prompts/)
+
 ### Personal Reflection
 
 Throughout the development of Eventra, I used OpenAI Codex for implementation, automated testing, debugging and code refinement, while ChatGPT assisted with architectural planning and technical reviews.
@@ -115,8 +121,3 @@ A key takeaway was that AI-generated code should not be considered correct simpl
 In future projects, I would establish business invariants earlier, introduce full-stack integration testing sooner and maintain AI conversation records continuously throughout development.
 
 I view AI as a development collaborator rather than a replacement for engineering judgment. Understanding, evaluating and taking responsibility for the resulting implementation remains essential.
-
-
-OpenAI Codex assisted with requirements analysis, test design, implementation, refactoring, debugging, browser verification and documentation. The workflow included review checkpoints before implementing approved failing tests. Examples include testing duplicate registration, coordinating PostgreSQL transactions and checking stale inventory in two browser contexts. AI-assisted commits identify Codex in the co-author trailer. ChatGPT was also used for assessment planning. The [history directory](prompts/) is pending final collection.
-
-**Applicant reflection — complete before submission.** Which recommendation did you accept or challenge, and why? Where did reviewing a failing test or a database result change your decision? What did AI speed up, what required extra verification, and what would you do differently?
