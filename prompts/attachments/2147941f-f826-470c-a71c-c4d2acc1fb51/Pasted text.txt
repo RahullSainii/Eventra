@@ -1,0 +1,311 @@
+I reviewed and approve Slice 6 completed at commit 14e742b.
+
+All mandatory backend and frontend functionality is now implemented. I approve the application feature freeze.
+
+Proceed with Slice 7: final full-stack verification, product quality review and submission preparation.
+
+Do not add optional product features. Modify existing application functionality only when a genuine defect is reproduced.
+
+You are authorized to complete the following tasks sequentially without requesting approval after every minor step. Pause if a significant architectural change or unexpected submission blocker is discovered.
+
+## Task 1 — Permanent Playwright end-to-end suite
+
+Create a committed, reproducible Playwright test suite against the actual React application, Uvicorn/FastAPI server and PostgreSQL database.
+
+Use a dedicated disposable E2E database, isolated from development and backend test databases.
+
+Ensure deterministic fixtures, bounded timeouts, reliable setup and teardown, and no dependence on existing development accounts or demo records.
+
+Cover these critical workflows:
+
+### Customer lifecycle
+
+- Register and log in.
+- Discover and search upcoming events.
+- Book two tickets.
+- Verify the correct server-confirmed total.
+- Verify reduced availability.
+- Open My Bookings.
+- Cancel the booking.
+- Verify cancelled status and restored availability.
+
+### Administrator lifecycle
+
+- Log in using a safely provisioned test administrator.
+- Create an event.
+- Edit its metadata and ticket price.
+- Add seats.
+- Verify updated availability.
+- Delete the unbooked event.
+- Verify its disappearance from administrator and customer listings.
+
+### Historical booking integrity
+
+- Customer books an event.
+- Administrator changes the ticket price.
+- Customer retains the original historical booking total.
+- Administrator cannot delete the event with confirmed booking history.
+- Customer cancels.
+- Administrator still cannot delete the event.
+
+### Inventory conflict
+
+- Two independent browser contexts view an event with one available seat.
+- One customer successfully books.
+- The other encounters a conflict or refreshed sold-out state.
+- Verify correct UI recovery and final inventory.
+
+### Authorization and session isolation
+
+- Anonymous users cannot access protected routes.
+- Customers cannot access administrator routes.
+- Administrator navigation appears only for authorized accounts.
+- Logout clears private application state.
+- Switching accounts does not expose another account's bookings.
+
+Use accessible locators and observable state changes rather than arbitrary sleeps.
+
+Run the committed E2E suite at least twice to verify repeatability.
+
+If any genuine production defects emerge, reproduce them through meaningful failing tests before implementing fixes.
+
+Do not manufacture Red stages for already working behavior.
+
+## Task 2 — Final visual and accessibility review
+
+Inspect every major application page in an actual browser.
+
+Include:
+
+- Login and registration.
+- Event discovery.
+- Search and expanded filters.
+- Booking dialog and confirmation.
+- My Bookings.
+- Cancellation dialog.
+- Administrator dashboard.
+- Create and edit event forms.
+- Seat addition.
+- Deletion confirmation and booking-history conflict.
+
+Review representative desktop, tablet and mobile viewports, including a narrow mobile viewport.
+
+Check:
+
+- Horizontal overflow.
+- Text clipping.
+- Inconsistent spacing.
+- Readable typography.
+- Color contrast.
+- Keyboard navigation.
+- Visible focus indicators.
+- Dialog focus trapping and restoration.
+- Form labels and validation feedback.
+- Loading, empty, success and error states.
+
+Run representative cross-browser checks using Chromium and Firefox or WebKit where practical.
+
+Consider a lightweight automated accessibility audit if it can be integrated without unnecessary complexity.
+
+Fix confirmed issues only. Do not redesign the existing interface or claim full WCAG compliance without sufficient evidence.
+
+## Task 3 — Reproducible application setup
+
+Review the current development setup from the perspective of an evaluator receiving the repository for the first time.
+
+Verify a clean installation from a fresh checkout or temporary copy of the committed repository.
+
+The reviewer must be able to:
+
+- Install backend and frontend dependencies.
+- Start PostgreSQL.
+- Configure required environment variables.
+- Apply migrations.
+- Start FastAPI and React.
+- Seed realistic demonstration events.
+- Register a customer.
+- Provision an administrator safely.
+- Run backend, frontend and E2E tests.
+
+Remove assumptions about my local absolute paths, Windows username, existing databases, virtual environment or previously installed project dependencies.
+
+Retain the verified Windows instructions and provide cross-platform equivalents wherever supported.
+
+Prefer simple, reproducible setup over introducing another deployment architecture.
+
+Ensure secrets are generated or configured locally and never committed.
+
+If practical, add a GitHub Actions workflow that runs the backend PostgreSQL tests, frontend tests, TypeScript checking, linting and production build.
+
+Do not claim hosted CI has passed unless an actual hosted run has occurred. Local execution of equivalent commands must be identified separately.
+
+## Task 4 — Comprehensive README
+
+Prepare a professional root README.md that satisfies the original assessment requirements.
+
+Include:
+
+- Eventra project overview.
+- Customer and administrator features.
+- Technology stack.
+- Concise architecture diagram.
+- Database design overview.
+- Prerequisites.
+- Verified local installation instructions.
+- Environment configuration.
+- Database migration instructions.
+- Demo event seeding.
+- Safe administrator provisioning.
+- Commands for running all test suites.
+- Application screenshots.
+- Important technical decisions and trade-offs.
+- Known limitations.
+- Mandatory My AI Usage section.
+
+Explain the engineering decisions that genuinely differentiate this implementation:
+
+- PostgreSQL row-level locking.
+- Event-first lock ordering.
+- Atomic booking and cancellation.
+- Concurrent overselling and double-cancellation prevention.
+- Historical booking price preservation.
+- Inventory capacity invariant.
+- Session-scoped frontend cache isolation.
+- Exact monetary calculations.
+- Genuine Red-Green-Refactor development.
+
+Keep the README clear and appropriately concise. Avoid exaggerated production-readiness claims, fabricated metrics or promotional language.
+
+For My AI Usage, accurately describe the tools and development processes evidenced by the original histories.
+
+Do not invent personal reflections, manual contributions or lessons on my behalf. Identify the section that requires my own reflection and provide factual prompts for me to complete it.
+
+## Task 5 — Screenshot packaging
+
+Capture and organize actual application screenshots in a suitable repository documentation directory.
+
+Use the completed application with realistic demonstration data.
+
+Include representative screenshots of:
+
+- Authentication.
+- Event discovery.
+- Booking.
+- My Bookings.
+- Administrator dashboard.
+- Administrator event creation.
+- Mobile experience.
+
+Ensure screenshots contain no real credentials, access tokens, personal information or unnecessary development artifacts.
+
+Use relative paths in README.md.
+
+Select a concise set of high-quality screenshots rather than including every browser capture.
+
+## Task 6 — Final test report
+
+Create a submission-ready test report based exclusively on actual executed commands and observed results.
+
+Include:
+
+- Backend test results.
+- Backend statement and branch coverage.
+- Frontend component and integration tests.
+- Playwright E2E results.
+- PostgreSQL transaction and rollback tests.
+- TypeScript, lint and build results.
+- Browser and viewport checks.
+- Known warnings.
+- Remaining untested limitations.
+
+Distinguish test counts across suites and do not double-count repeated executions.
+
+Do not fabricate results or report unexecuted checks as passing.
+
+Preserve useful machine-generated reports where practical without committing large unnecessary caches or temporary files.
+
+## Task 7 — AI transparency and Git audit
+
+Review the complete Git history for assessment compliance.
+
+Verify:
+
+- Fresh repository provenance.
+- Genuine incremental development history.
+- Separate meaningful Red and Green commits.
+- Accurate AI co-authorship on every AI-assisted commit.
+- Required trailer formatting.
+- No fabricated or backdated commits.
+- No committed credentials, private environment files or unnecessary generated dependencies.
+
+Do not rewrite, squash or backdate the existing Git history.
+
+Locate every assessment-associated native Codex JSONL session, including the eight previously identified files and any newer sessions.
+
+Preserve the original source files unchanged.
+
+Prepare the root prompts directory using native-format copies of completed assessment sessions. Do not summarize, edit or convert the histories.
+
+Inspect submission copies for credentials, personal information and local paths. Apply only the redactions explicitly permitted by the assessment, where necessary, and report any such redactions. Preserve the original source files separately.
+
+Check whether any previously used assessment session is missing.
+
+This ChatGPT planning conversation is also an assessment-related AI interaction and must be included through an approved export or complete share link. I will provide it separately if it cannot be accessed from your environment.
+
+The currently active Codex session must be captured through the end of development. Do not describe the AI-history submission as complete while that final capture or any other session remains outstanding.
+
+## Task 8 — Final requirements and security audit
+
+Review the complete repository against all four pages of the original assessment PDF.
+
+Produce a requirement traceability report covering:
+
+- All mandatory backend endpoints.
+- Every business rule.
+- All mandatory frontend workflows.
+- Database persistence.
+- TDD and Git practices.
+- AI transparency.
+- README.
+- Setup instructions.
+- Screenshots.
+- Test report.
+- Submission format.
+
+Inspect for genuine correctness, authorization, security and reproducibility issues.
+
+Do not pursue speculative edge cases, unnecessary performance optimization or arbitrary coverage targets.
+
+## Task 9 — Submission packaging
+
+Recommend whether a public GitHub repository or a Git bundle is more appropriate, considering the mandatory AI histories and privacy implications.
+
+Do not publish the repository, upload the assessment or deploy the application without my separate approval.
+
+Prepare a verified Git bundle locally if practical, clearly identifying it as provisional until my personal AI reflection and complete final session histories have been added.
+
+Verify that the bundle preserves the complete Git history.
+
+## Final checkpoint
+
+Report:
+
+1. Final application functionality status.
+2. Actual backend, frontend and E2E test results.
+3. Statement and branch coverage.
+4. Fresh installation verification.
+5. Browser and accessibility findings.
+6. Any reproduced defects and fixes.
+7. README and test report locations.
+8. Screenshot locations.
+9. Git commits and co-author verification.
+10. AI history collection status and any missing sessions.
+11. Mandatory tasks that still require my personal involvement.
+12. Submission blockers.
+13. Final commit hash and working tree status.
+
+Maintain accurate AI co-authorship throughout.
+
+Do not implement optional deployment or additional product features.
+
+Pause for my final review before publishing or submitting anything.

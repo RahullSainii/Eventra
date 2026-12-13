@@ -1,0 +1,276 @@
+I reviewed and approve Slices 3, 4 and 5 completed at commit f3d8999.
+
+The customer-facing application, 107 passing backend tests, 31 passing frontend tests, verified PostgreSQL booking lifecycle, precise monetary calculations and keyboard accessibility improvements are satisfactory.
+
+Proceed with Slice 6: complete administrator event management.
+
+You are authorized to complete the related functional Red-Green-Refactor cycles without requesting approval after every individual stage.
+
+The backend feature freeze remains in effect. Do not introduce additional backend endpoints, database migrations or unrelated features.
+
+## 1. Administrator dashboard
+
+Replace the existing administrator placeholder with a complete, professional event management interface.
+
+Reuse the existing Eventra visual identity, authentication architecture, typed API client, TanStack Query configuration and shared components.
+
+The dashboard must include:
+
+- Administrator-only access.
+- Upcoming events retrieved from the actual backend.
+- Clear event name, event code, category, venue, date and time, ticket price and available seats.
+- Useful search and filtering controls.
+- A prominent Create Event action.
+- Edit Details, Add Seats and Delete Event actions for each relevant event.
+- Loading, empty and API error states.
+- Responsive desktop and mobile layouts.
+
+Use a clean operational table on desktop and compact stacked event rows or an equally usable alternative on mobile.
+
+Label the dashboard clearly as managing upcoming events because the existing API does not return historical events.
+
+Do not add fake revenue figures, invented booking statistics or unsupported analytics.
+
+## 2. Event creation
+
+Implement the complete creation workflow through POST /api/events.
+
+Include all seven mandatory fields:
+
+- Event code.
+- Event name.
+- Venue.
+- Category.
+- Event date and time.
+- Ticket price.
+- Initial available seats.
+
+Requirements:
+
+- Provide properly labelled inputs and clear validation errors.
+- Reject blank required values.
+- Preserve decimal monetary precision.
+- Validate the supported price range and decimal places.
+- Validate initial inventory as a nonnegative whole number within the supported integer range.
+- Convert administrator date/time inputs into timezone-aware ISO timestamps.
+- Clearly identify the timezone used.
+- Warn administrators that past events will not appear in the upcoming-events dashboard.
+- Allow custom categories without introducing a new category API.
+- Handle duplicate event codes using meaningful field or form feedback.
+- Prevent repeated submissions.
+- Update the catalogue only after server confirmation.
+
+Do not silently impose stricter business rules than the existing backend unless justified as frontend input guidance.
+
+## 3. Event editing
+
+Implement editing through PUT /api/events/{event_id}.
+
+Reuse the event metadata form where practical.
+
+Requirements:
+
+- Prefill all six editable metadata fields.
+- Preserve the existing event ID.
+- Submit the complete metadata payload required by the PUT endpoint.
+- Never include seats_available in an edit request.
+- Handle duplicate event codes and validation errors.
+- Explain that inventory is managed through the separate Add Seats operation.
+- Preserve historical booking totals when an event price changes.
+- Warn about visibility consequences if an event is moved into the past.
+- Refresh affected event queries and booking event summaries after success.
+
+Do not recalculate existing booking totals using updated event prices.
+
+## 4. Add seats
+
+Implement the administrator inventory operation through POST /api/events/{event_id}/add-seats.
+
+The interface must:
+
+- Identify the selected event.
+- Display current available seats.
+- Accept a strictly positive whole-number increment.
+- Show an estimated resulting availability.
+- Prevent invalid and repeated submissions.
+- Handle aggregate capacity-limit errors from the backend.
+- Display the actual server-confirmed availability after success.
+- Correctly reopen sold-out events.
+- Refresh relevant catalogue and search queries.
+
+Do not assume that the administrator's displayed availability is guaranteed to remain unchanged before the transaction commits.
+
+Do not attempt to calculate outstanding confirmed booking quantities that are not exposed by the backend.
+
+## 5. Event deletion
+
+Implement deletion through DELETE /api/events/{event_id}.
+
+Requirements:
+
+- Require explicit confirmation.
+- Clearly display the selected event name and code.
+- Explain that deletion is permanent for events without booking history.
+- Prevent repeated submissions.
+- Correctly handle the empty 204 response.
+- Remove deleted events only after successful server confirmation.
+- Display a clear explanation for 409 conflicts caused by existing booking history.
+- Preserve the event in the interface when deletion fails.
+- Handle stale or deleted events returning 404.
+- Refresh the relevant event queries.
+
+Both confirmed and cancelled booking history prevent deletion under the approved project policy.
+
+Do not implement cascading booking deletion, soft deletion or archive features.
+
+## 6. Authorization and session behavior
+
+Reuse the established current-account and session architecture.
+
+Ensure:
+
+- Customers cannot access administrator routes.
+- Administrator navigation is shown only to authorized accounts.
+- Backend authorization remains authoritative.
+- A 403 response caused by changed administrator privileges is handled appropriately.
+- Session expiration clears private state without redirect loops.
+- Pending responses from previous sessions cannot affect the current account.
+- No mutation is automatically retried.
+- Repeated clicks cannot produce duplicate administrator mutations.
+
+## 7. Visual design and accessibility
+
+The administrator experience should look like the operational interface of a credible ticket-booking product.
+
+Maintain:
+
+- Existing Eventra branding.
+- DM Sans typography.
+- Restrained indigo accents.
+- Neutral backgrounds and white surfaces.
+- Consistent spacing and typography hierarchy.
+- Clear primary and destructive actions.
+- Readable inventory and price information.
+- Visible keyboard focus.
+- Accessible forms and dialogs.
+- Correct focus restoration.
+- Useful success and error feedback.
+
+Keep the layout compact and practical rather than adding oversized decorative sections.
+
+Reuse existing components and CSS conventions where appropriate.
+
+Avoid introducing a separate UI framework or duplicating the entire customer application architecture.
+
+## 8. Test-first development
+
+Write and execute meaningful behavioral tests before implementing missing functionality.
+
+Group related cases into coherent TDD cycles covering:
+
+- Administrator route access and customer denial.
+- Event management data rendering.
+- Successful event creation and required request fields.
+- Creation validation and duplicate-code errors.
+- Edit form prefilling and complete metadata submission.
+- Exclusion of seat inventory from edit requests.
+- Positive whole-number seat addition.
+- Capacity-limit error handling.
+- Successful deletion with empty 204 response.
+- Booking-history deletion conflict.
+- Mutation pending states and duplicate-submission prevention.
+- Relevant query invalidation.
+- Accessible dialog interaction.
+
+Do not manufacture failing tests for functionality that already exists.
+
+Do not add tests solely to increase numerical coverage.
+
+Commit genuine Red tests separately before implementing missing behavior.
+
+Maintain accurate AI co-author trailers.
+
+## 9. Real full-stack browser verification
+
+Launch the actual React, FastAPI and PostgreSQL application.
+
+Use a temporary development administrator account and clearly identified verification events.
+
+Exercise the following administrator lifecycle:
+
+1. Sign in as an administrator.
+2. Create a future event.
+3. Verify the event appears in the administrator dashboard and customer discovery.
+4. Edit its metadata and ticket price.
+5. Verify the changes are persisted.
+6. Add seats.
+7. Verify the exact inventory increase.
+8. Delete the unbooked event.
+9. Verify it disappears from both administrator and customer listings.
+
+Also verify historical booking integrity:
+
+1. Create another temporary event.
+2. Book tickets using a separate customer account.
+3. Update its ticket price as an administrator.
+4. Verify the customer still sees the original historical booking total.
+5. Attempt to delete the event and confirm the 409 conflict.
+6. Cancel the customer's booking.
+7. Verify deletion remains blocked.
+
+Use independent PostgreSQL reads to confirm important persisted outcomes.
+
+Do not alter unrelated demo events or existing customer booking history.
+
+Keep temporary verification data clearly identifiable and document any records that remain.
+
+Verify that a regular customer cannot open the administrator dashboard.
+
+## 10. Browser and engineering checks
+
+Inspect the administrator interface at desktop, tablet and mobile viewport sizes.
+
+Capture actual screenshots of:
+
+- Administrator dashboard.
+- Create event form.
+- Edit event form.
+- Add seats dialog.
+- Delete confirmation.
+- Booking-history deletion conflict.
+- Mobile administrator layout.
+
+Check for clipping, horizontal overflow, inaccessible controls, inconsistent spacing and keyboard focus problems.
+
+Run:
+
+- Complete backend regression suite.
+- Complete frontend regression suite.
+- Strict TypeScript checking.
+- ESLint.
+- Production frontend build.
+- Git diff whitespace checks.
+
+Preserve genuine TDD history and accurate AI co-authorship for every assisted commit.
+
+Preserve every original AI conversation history in its native format and track any additional sessions.
+
+## Final checkpoint
+
+Report:
+
+1. Completed administrator functionality.
+2. Actual frontend and backend test results.
+3. Build and static analysis results.
+4. Real administrator and customer browser workflow outcomes.
+5. Independent PostgreSQL verification.
+6. Actual desktop and mobile screenshots.
+7. Red, Green and styling commit hashes.
+8. Any discovered defects or unresolved limitations.
+9. Complete assessment functional requirement status.
+10. Remaining submission blockers.
+11. Working tree status.
+
+Do not begin optional deployment or extensive additional refactoring.
+
+Pause after completing Slice 6. The next stage will be permanent end-to-end testing, final product review and submission preparation.

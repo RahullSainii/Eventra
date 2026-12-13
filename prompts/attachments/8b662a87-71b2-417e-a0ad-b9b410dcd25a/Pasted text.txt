@@ -1,0 +1,207 @@
+I reviewed the final backend verification report and approve the backend feature freeze at commit c84e53d.
+
+The 102 passing tests, measured statement and branch coverage, complete mandatory endpoint implementation and migration verification provide sufficient evidence for the current backend scope.
+
+Do not introduce additional backend features or refactor existing backend code unless frontend integration reveals a genuine blocking defect.
+
+We are now moving to Phase 2: Frontend Architecture and Design.
+
+I want to build a polished, commercially credible event ticket booking application named Eventra, using the mandatory React, HTML5, CSS3 and Tailwind CSS technologies.
+
+The frontend must interact with the real PostgreSQL-backed FastAPI application. It must not be a static demonstration or rely on mock data for actual application functionality.
+
+My proposed frontend stack is:
+
+- React with TypeScript
+- Vite
+- Tailwind CSS
+- React Router
+- Lucide React icons
+- A centralized typed API client
+- React Context for authentication
+- TanStack Query only if its benefits justify the dependency
+- Vitest and React Testing Library
+- Playwright for critical full-stack workflows
+- ESLint and Prettier
+
+Before implementation, perform a read-only architecture and API integration review.
+
+### 1. Inspect existing backend contracts
+
+Review the actual backend routes, request models, response models, authentication dependencies and OpenAPI definitions.
+
+Document the exact frontend integration contracts for all 11 mandatory endpoints, including:
+
+- Request parameters and response fields.
+- Authentication requirements.
+- HTTP error codes and error response structures.
+- Decimal price serialization.
+- Timezone-aware date handling.
+- Booking and cancellation status.
+- Event inventory and capacity validation.
+
+Pay particular attention to how the frontend can reliably determine the authenticated user's current role. Do not assume the JWT or login response contains role information without inspecting the implementation.
+
+If the existing backend contract cannot support a secure and practical customer/admin interface, explain the smallest necessary change for approval rather than silently changing the backend.
+
+### 2. Authentication architecture
+
+Propose a simple, secure authentication approach compatible with the existing 15-minute access tokens.
+
+Address:
+
+- Token storage and associated security trade-offs.
+- Authentication state across navigation and page refresh.
+- Session expiration and logout.
+- Handling 401 responses without infinite redirect loops.
+- Customer and administrator route access.
+- Trusted server-side authorization.
+- Avoiding exposure of tokens in URLs, logs or error messages.
+
+Do not introduce a refresh-token system or new authentication architecture without a demonstrated need.
+
+### 3. Frontend pages and user workflows
+
+Design the following mandatory experiences:
+
+Authentication:
+
+- Registration.
+- Login.
+- Validation and useful error feedback.
+
+Customer event discovery:
+
+- All upcoming events.
+- Search by event name and venue.
+- Category filtering.
+- Inclusive date-range filtering.
+- Inclusive price-range filtering.
+- Clear filters and meaningful empty states.
+- Event cards with name, category, venue, date, ticket price and available seats.
+
+Booking:
+
+- Accessible booking dialog or equivalent focused interface.
+- Ticket quantity selection.
+- Accurate price summary.
+- Disabled booking controls for sold-out or started events.
+- Prevention of accidental repeated submissions.
+- Clear handling of insufficient inventory and events that start during booking.
+- Refreshing displayed inventory after successful or conflicting booking requests.
+
+My Bookings:
+
+- Confirmed and cancelled bookings.
+- Past and upcoming event information.
+- Historical booking totals.
+- Booking timestamps and references.
+- Cancellation controls only for eligible bookings.
+- Confirmation before cancellation.
+- Updated booking status and inventory after cancellation.
+
+Administrator dashboard:
+
+- Event management table or equivalent professional layout.
+- Create event.
+- Edit event metadata.
+- Add seats through a separate inventory operation.
+- Delete events with confirmation.
+- Clear explanation when deletion is blocked by existing booking history.
+- Useful handling of validation, duplicate event codes and capacity errors.
+
+### 4. Visual design direction
+
+Create a coherent design system for Eventra.
+
+I prefer a premium light theme with restrained indigo accents, clear typography, subtle borders, consistent spacing and high-quality event imagery where appropriate.
+
+The interface should feel like a real commercial ticket-booking product rather than a generic student CRUD dashboard.
+
+Avoid excessive gradients, unnecessary animations, excessive rounded cards, fake statistics, irrelevant marketing content and visual clutter.
+
+Propose:
+
+- Color palette and semantic colors.
+- Typography hierarchy.
+- Spacing and layout system.
+- Buttons, form controls, badges and dialogs.
+- Event card design.
+- Customer navigation.
+- Administrator navigation.
+- Desktop and mobile layouts.
+- Loading, empty, success and error states.
+
+The existing event model does not necessarily include image URLs. Inspect it before proposing imagery. Use deterministic category-based visual assets if necessary, with appropriate licensing and without silently expanding the database schema.
+
+Do not copy code or complete interfaces from other assessment repositories or developers.
+
+### 5. Accessibility and responsiveness
+
+Plan keyboard-accessible navigation, visible focus states, semantic HTML, properly associated form labels, accessible dialogs, readable contrast and responsive layouts.
+
+Ensure the application remains practical at mobile, tablet and desktop widths.
+
+### 6. Frontend correctness and testing
+
+Propose focused behavior-driven component and integration tests.
+
+Prioritize meaningful user workflows rather than targeting an arbitrary frontend coverage percentage.
+
+Include tests for:
+
+- Authentication and validation.
+- Protected navigation.
+- Session expiration.
+- Event search and filters.
+- Booking quantity selection and submission.
+- Sold-out and started-event states.
+- Booking conflict handling.
+- My Bookings and cancellation eligibility.
+- Administrator event forms.
+- Deletion conflict handling.
+- Loading, empty and error states.
+
+Propose Playwright workflows against the real backend and isolated PostgreSQL data for the critical customer and administrator journeys.
+
+Preserve genuine test-first development for functional behaviors. Pure visual styling does not require artificial failing tests.
+
+### 7. Runtime integration
+
+Inspect the existing local development setup.
+
+Propose a reproducible way to start PostgreSQL, apply migrations, run FastAPI through a real ASGI server and launch the frontend.
+
+Address Vite proxy or CORS configuration, environment variables, safe administrator provisioning, demo event seeding and dependency lockfiles.
+
+Demo data must be clearly identified and must not contaminate automated test databases.
+
+### 8. Development efficiency
+
+We have completed extensive backend testing. I do not want unnecessary frontend micro-cycles.
+
+Group related frontend functionality into meaningful vertical slices, with tests written before missing functional behavior and genuine Red-Green evidence in Git.
+
+Maintain the existing AI co-authorship policy and preserve every original AI session history.
+
+The six located Codex sessions should remain intact in their native JSONL format. Record new frontend sessions and ensure their original histories remain recoverable. Do not treat locating files as proof that the complete submission export is finished.
+
+### Deliverables for this planning stage
+
+Provide:
+
+1. Exact backend API integration contracts.
+2. Identified frontend integration blockers.
+3. Recommended frontend architecture and folder structure.
+4. Authentication and role-handling strategy.
+5. Proposed Eventra design system.
+6. Page and component plan.
+7. Meaningful frontend testing strategy.
+8. Incremental implementation roadmap.
+9. Runtime and local setup plan.
+10. Architectural decisions and trade-offs.
+11. Any unnecessary complexity that should be removed.
+
+Do not implement frontend code, install dependencies, modify backend code or create commits yet.
+
+Pause after presenting the architecture and implementation plan for my review.

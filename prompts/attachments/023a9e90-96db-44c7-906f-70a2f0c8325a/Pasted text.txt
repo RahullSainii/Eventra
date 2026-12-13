@@ -1,0 +1,180 @@
+I reviewed the complete Eventra frontend architecture and design plan and approve the proposed architecture, technology stack, visual direction and grouped vertical TDD strategy.
+
+The backend feature freeze at c84e53d remains in effect, with one approved integration exception: GET /api/auth/me.
+
+Proceed with Slices 0, 1 and 2: current-account integration, runtime and frontend foundation, and authentication.
+
+You are authorized to complete these three slices sequentially without requesting approval after every individual Red or Green stage. Preserve genuine TDD evidence and separate meaningful commits.
+
+## Slice 0: Current-account endpoint
+
+Implement GET /api/auth/me through genuine Red-Green-Refactor development.
+
+First write and execute focused PostgreSQL integration tests covering:
+
+- Authenticated customer receives their ID, email and user role.
+- Authenticated administrator receives their ID, email and admin role.
+- Missing, invalid and expired credentials return 401.
+- Current account role changes are reflected without issuing a new token.
+- Deleted accounts cannot access the endpoint.
+- Passwords and password hashes are never exposed.
+
+Reuse existing authentication fixtures and shared JWT regression coverage where appropriate.
+
+Commit genuine failing tests before implementation.
+
+Implement the smallest protected endpoint and response schema using get_current_user. Do not change JWT claims, authentication architecture or database schema.
+
+Run the complete backend regression suite and commit Green with the required AI co-author trailer.
+
+This is the only approved additional backend application endpoint.
+
+## Slice 1: Runtime and frontend foundation
+
+Set up the approved frontend stack:
+
+- React with strict TypeScript.
+- Vite.
+- Tailwind CSS.
+- React Router.
+- Lucide React.
+- TanStack Query.
+- React Context.
+- Vitest and React Testing Library.
+- ESLint and Prettier.
+
+Use compatible stable dependency versions, commit the dependency lockfile and avoid unnecessary packages.
+
+Establish the proposed feature-organized folder structure without creating excessive empty abstractions.
+
+Add the pinned Uvicorn runtime dependency and establish a real FastAPI server startup path.
+
+Configure:
+
+- A persistent development PostgreSQL database separate from automated test databases.
+- Alembic migration execution.
+- Environment variable examples without real credentials.
+- Vite same-origin API proxy.
+- Typed API request and response contracts.
+- Centralized API error handling.
+- Correct handling of empty 204 responses.
+- Safe development administrator provisioning.
+- Explicit, repeatable development demo-data seeding.
+
+Verify actual connectivity between the React frontend, running FastAPI server and PostgreSQL.
+
+Do not rely exclusively on TestClient or mocked requests for this verification.
+
+## Slice 2: Authentication and application shell
+
+Implement the registration page, login page, authentication provider, application shell, protected routes and role-aware navigation.
+
+Use the approved memory-only bearer token strategy.
+
+The interface must:
+
+- Validate registration and login inputs.
+- Preserve passwords exactly as entered.
+- Display useful field and API errors.
+- Handle duplicate registration.
+- Navigate to login after successful registration with the email prefilled.
+- Resolve the authenticated account through GET /api/auth/me.
+- Display administrator navigation only for authorized accounts.
+- Redirect unauthenticated visitors away from protected routes.
+- Handle session expiration gracefully.
+- Prevent multiple simultaneous 401 responses from causing repeated redirects.
+- Clear private cached data and cancel or isolate pending requests on logout or account changes.
+- Prevent responses from previous sessions affecting new sessions.
+- Never expose access tokens in URLs, logs or query keys.
+- Document that a hard refresh requires authentication again.
+- Keep backend authorization authoritative.
+
+Implement focused behavioral tests before the corresponding missing functionality.
+
+Use controlled clocks for expiration-related tests.
+
+## Visual design requirements
+
+Implement the approved Eventra visual identity from the beginning.
+
+Use:
+
+- DM Sans typography with reliable system fallbacks.
+- Indigo primary accent #4F46E5.
+- Soft neutral backgrounds and white surfaces.
+- Clear typography hierarchy.
+- Subtle borders and restrained shadows.
+- Consistent spacing.
+- A custom, simple ticket-inspired Eventra wordmark or emblem.
+- Responsive authentication layouts.
+- Accessible buttons, form controls and navigation.
+
+The authentication pages should look like part of a credible commercial ticket-booking application, not a generic login template.
+
+Do not add fake metrics, fabricated testimonials, irrelevant marketing sections, excessive gradients or unnecessary animation.
+
+Use locally hosted, original or appropriately licensed visual assets. Document their provenance. Do not introduce remotely hosted imagery that can fail during assessment review.
+
+## Testing and engineering requirements
+
+Maintain genuine Red-Green-Refactor development for functional behaviors. Setup and styling changes may use ordinary descriptive commits.
+
+Run the relevant focused tests before and after implementation.
+
+After completing the three slices, run:
+
+- Complete backend regression suite.
+- Complete frontend test suite.
+- TypeScript type checking.
+- ESLint.
+- Production frontend build.
+- Real frontend-to-backend connectivity checks.
+
+Inspect the authentication pages in an actual browser at desktop and mobile viewport sizes if the environment supports browser automation.
+
+Do not claim visual verification if no browser inspection was performed.
+
+## Decisions for later slices
+
+Retain these approved requirements for subsequent development:
+
+- INR is a documented display currency convention.
+- Monetary calculations use exact decimal or integer minor-unit arithmetic.
+- Booking subtotal is an estimate until server confirmation.
+- Never automatically retry booking mutations.
+- After an uncertain booking outcome, direct the user to My Bookings before retrying.
+- Upcoming-event administration is the approved scope.
+- Warn when creating or editing an event to a past date.
+- Clearly label UTC date-range filters.
+- Use server-confirmed state rather than optimistic booking or cancellation results.
+
+Do not implement event discovery, booking dialogs, My Bookings or administrator CRUD interfaces during these three slices.
+
+A minimal protected application shell may be used to verify routing, but do not present unfinished placeholder screens as completed functionality.
+
+## Git and AI transparency
+
+Maintain accurate AI co-author trailers for every AI-assisted commit.
+
+Preserve all original conversation histories in their native formats. Track new assessment sessions and keep the six previously located files recoverable.
+
+Do not manufacture test failures, commits, verification results or manual contributions.
+
+## Final checkpoint
+
+Report:
+
+1. Completed functionality.
+2. Architectural decisions and trade-offs.
+3. Red, Green and setup commit hashes.
+4. Actual backend and frontend test results.
+5. Type-checking, linting and production build results.
+6. Real server startup and API connectivity evidence.
+7. Desktop and mobile visual verification, including screenshots if available.
+8. Exact commands for me to launch the application locally.
+9. Remaining limitations and submission blockers.
+10. Working tree status.
+
+Pause after completing Slices 0, 1 and 2.
+
+If an unexpected blocker requires a significant architectural change, pause and explain the issue rather than silently expanding scope.

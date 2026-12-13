@@ -1,0 +1,229 @@
+I reviewed and approve Slices 0, 1 and 2 completed at commit 135140b.
+
+The real authentication integration, current-account endpoint, session isolation, development setup and automated verification are satisfactory.
+
+Proceed with Slices 3, 4 and 5, completing the entire customer-facing Eventra experience.
+
+You are authorized to complete these slices sequentially without requesting approval after each individual Red or Green stage. Maintain genuine test-first development and separate meaningful commits.
+
+The existing backend feature freeze remains in effect. Do not modify backend business logic unless a genuine integration defect is discovered and reported for approval.
+
+## Slice 3 — Event discovery and search
+
+Implement a polished, commercially credible event discovery dashboard using the existing Eventra design system.
+
+Include:
+
+- Responsive customer navigation with Discover Events, My Bookings and account controls.
+- A clear page heading and concise supporting content.
+- Upcoming events retrieved from the actual backend.
+- Separate event name and venue search inputs.
+- Category filtering.
+- Inclusive date-range and price-range filters.
+- Single-sided ranges and combined filters.
+- Explicit Apply Filters and Clear Filters actions.
+- URL-backed applied filter state.
+- Meaningful loading, error and empty-result states.
+- Responsive event cards containing category, name, venue, date, ticket price, availability and booking action.
+- Explicit sold-out and started-event states.
+- Automatic eligibility updates as time passes.
+
+Use GET /api/events when no filters are applied and GET /api/events/search when filters are active.
+
+Validate reversed ranges before submission and clearly identify UTC date boundaries.
+
+Do not represent the name and venue filters as a combined OR search.
+
+Preserve the backend's exact search semantics.
+
+## Visual quality
+
+The event discovery page should be the strongest visual screen in Eventra.
+
+Use the existing DM Sans typography, restrained indigo accents, consistent spacing and premium light-theme styling.
+
+Create a visually engaging but compact discovery header. Prioritize the event catalogue rather than oversized marketing sections.
+
+Use a three-column desktop catalogue, two-column tablet catalogue and single-column mobile layout.
+
+Use locally hosted, appropriately licensed category imagery. Provide deterministic image selection, consistent aspect ratios and reliable fallbacks. Document asset provenance.
+
+Avoid excessive gradients, generic AI-generated dashboard styling, unnecessary animations and fake metrics.
+
+Expand the development seed to approximately 12–18 realistic fictional events across multiple categories, prices, venues and availability levels.
+
+Include sold-out and limited-availability examples. Use dates relative to execution so the demonstration remains useful when reviewed later.
+
+Keep seeding explicit, repeatable and isolated from test databases. Do not overwrite existing bookings or administrator-created records.
+
+All displayed event records must come from the real PostgreSQL-backed API.
+
+## Slice 4 — Booking and My Bookings
+
+Implement the complete ticket booking workflow.
+
+The booking interface must include:
+
+- Event name, date and venue.
+- Current available seats.
+- Accessible ticket quantity input and increment/decrement controls.
+- Strict positive whole-number validation.
+- Quantity limits based on displayed availability.
+- Precise INR price calculations.
+- Clear estimated subtotal.
+- Pending submission state.
+- Protection against repeated submissions.
+- Server-confirmed booking reference, quantity and total.
+- Navigation to My Bookings after successful booking.
+
+Preserve decimal strings at API boundaries. Use integer minor units and BigInt where necessary. Do not use floating-point monetary arithmetic or lose precision when formatting large amounts.
+
+Treat the displayed subtotal as an estimate because administrators can change prices before the booking transaction commits.
+
+Always show the server-confirmed historical total after success.
+
+Never automatically retry booking mutations.
+
+Handle insufficient seats, started events, deleted events, expired sessions and unexpected network failures.
+
+Refresh relevant event queries after successful bookings or inventory conflicts.
+
+If a network failure leaves the booking outcome uncertain, explicitly direct the customer to check My Bookings before retrying.
+
+Implement My Bookings using GET /api/bookings/me.
+
+Display:
+
+- Event name, code and venue.
+- Event date and time.
+- Booking reference.
+- Ticket quantity.
+- Historical booking total.
+- Booking timestamp.
+- Confirmed or cancelled status.
+- Upcoming or past event classification.
+
+Provide useful All, Upcoming, Past and Cancelled filters without unnecessary network requests.
+
+Preserve the historical booking total rather than deriving it from current event prices.
+
+Use a visually distinctive ticket-inspired presentation, with a meaningful empty state and navigation back to event discovery.
+
+## Slice 5 — Cancellation
+
+Implement the complete cancellation workflow.
+
+Cancellation must be available only when the booking is confirmed and its event has not started.
+
+Provide an accessible confirmation dialog containing the event name and ticket quantity.
+
+Submit the actual cancellation request.
+
+Prevent repeated submissions and avoid optimistic cancellation updates.
+
+After success:
+
+- Refresh My Bookings.
+- Refresh event catalogue and search queries.
+- Display the cancelled status.
+- Preserve the original booking reference and historical price.
+- Provide clear success feedback.
+
+Handle already-cancelled bookings, started events, missing bookings, authorization failures and uncertain network outcomes appropriately.
+
+Do not make payment or refund claims because the backend does not implement payments.
+
+## State management and security
+
+Reuse the existing typed API client, session-aware authentication provider and TanStack Query architecture.
+
+Keep query keys consistent and invalidate all affected query families after mutations.
+
+Avoid stale private data across account changes.
+
+Ensure query cancellation and delayed responses from previous sessions cannot affect the active session.
+
+Do not automatically retry mutations or authentication failures.
+
+Keep the backend authoritative for inventory, permissions, booking eligibility and transaction outcomes.
+
+## Testing requirements
+
+Use meaningful behavioral tests before implementing missing functionality.
+
+Cover:
+
+- Event rendering and loading states.
+- All five mandatory search filters.
+- Combined filters, clearing filters and empty results.
+- Sold-out and started-event booking controls.
+- Booking quantity validation.
+- Exact monetary arithmetic, including large supported totals.
+- Duplicate-submission prevention.
+- Booking conflicts and inventory refresh.
+- Uncertain booking outcomes.
+- Historical booking totals.
+- My Bookings filters and empty states.
+- Cancellation eligibility and confirmation.
+- Successful cancellation and conflict recovery.
+- Accessible dialog keyboard behavior.
+
+Use controlled clocks and observable behavior rather than arbitrary sleeps.
+
+Group related behaviors into meaningful TDD cycles. Do not manufacture failing tests for styling changes or functionality that already works.
+
+## Browser verification
+
+After completing all three slices, launch the actual application and exercise the real customer workflow through Chrome or Playwright:
+
+1. Register a temporary customer.
+2. Log in.
+3. Discover and search seeded events.
+4. Book two tickets.
+5. Verify updated availability.
+6. Visit My Bookings.
+7. Verify quantity and historical total.
+8. Cancel the booking.
+9. Verify cancelled status and restored inventory.
+
+Verify representative failure and empty states.
+
+Inspect the catalogue, booking dialog and My Bookings at desktop, tablet and mobile viewport sizes.
+
+Capture actual screenshots and check for horizontal overflow, clipped content, inconsistent spacing and inaccessible controls.
+
+Do not claim successful visual verification unless browser inspection was actually performed.
+
+## Engineering verification
+
+Run:
+
+- Complete backend regression suite.
+- Complete frontend regression suite.
+- TypeScript strict checking.
+- ESLint.
+- Production build.
+- Git diff whitespace checks.
+
+Keep meaningful Red-Green commit history and accurate AI co-author trailers on every AI-assisted commit.
+
+Preserve complete original AI conversation histories and track newly created sessions.
+
+## Final checkpoint
+
+Report:
+
+1. Completed customer functionality.
+2. Actual screenshots of the event catalogue, booking dialog and My Bookings on desktop and mobile.
+3. Test results and build verification.
+4. Actual full-stack customer journey results.
+5. Architectural decisions and limitations.
+6. Seeded event diversity and asset provenance.
+7. Red, Green and styling commit hashes.
+8. Any discovered integration defects.
+9. Outstanding submission blockers.
+10. Working tree status.
+
+Do not implement the administrator event management interface yet. That will be the next development slice.
+
+Pause after completing Slices 3, 4 and 5.
