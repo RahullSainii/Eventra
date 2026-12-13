@@ -45,7 +45,9 @@ In a second terminal run `npm --prefix frontend run dev`. Open [Eventra](http://
 
 ## Verification
 
-In a separate terminal, activate the virtual environment with `.\.venv\Scripts\Activate.ps1` or `source .venv/bin/activate`. If PowerShell blocks activation, substitute `.\.venv\Scripts\python` for `python` below.
+The Windows clean installation passed **154 distinct automated tests** across 107 backend tests, 42 frontend tests and five Playwright workflows in Chrome. Backend coverage was 96.79% for statements and 88.24% for branches. Firefox and WebKit could not launch on the test host. The accessibility checks were limited, and hosted GitHub Actions and the POSIX instructions remain unverified. See the [test report](docs/TEST-REPORT.md) for the scope and temporary port changes.
+
+In a separate terminal, activate the virtual environment with `.\.venv\Scripts\Activate.ps1` or `. .venv/bin/activate` on POSIX. If PowerShell blocks activation, substitute `.\.venv\Scripts\python` for `python` below.
 
 ```sh
 docker compose -p incubyte-registration-test -f compose.test.yaml up -d --wait
@@ -92,7 +94,7 @@ One Python application owns authentication, events and bookings. PostgreSQL stor
 
 - **Inventory.** Booking locks the event with `SELECT FOR UPDATE`, checks the database clock after waiting, then debits seats and inserts the booking in one transaction. Two customers competing for one seat must observe the serialized result. Cancellation locks the event before the booking, rechecks owner, status and start time, then changes status and restores seats together. A second cancellation sees the changed status. Failed writes roll back together.
 - **Administration.** Event-first locking also protects seat additions and deletion. Additions count all outstanding confirmed tickets after locking, keeping available seats plus those tickets within 2,147,483,647 so future cancellations fit. Edits omit inventory. Deletion checks all booking history under lock. These choices serialize writes for a popular event and preserve references after cancellation.
-- **Money and time.** PostgreSQL numeric and Python Decimal preserve the booking price at purchase. React uses integer paise for estimates and displays the stored total after confirmation. Event summaries reflect current metadata. Prices use INR. Local event input converts to ISO timestamps and date filters use inclusive UTC dates.
+- **Money and time.** Python Decimal calculates the total at purchase and PostgreSQL numeric stores it. React uses integer paise for estimates and displays the stored total after confirmation. Event summaries reflect current metadata. Prices use INR. Local event input converts to ISO timestamps and date filters use inclusive UTC dates.
 - **Sessions.** FastAPI verifies signed 15-minute JWTs and resolves the current PostgreSQL user and role. Each sign-in owns its query cache and abort signal. Sign-out clears private data. Refresh requires signing in again. The dashboard lists upcoming events only. Independent browsers can show stale counts until a refetch. The server decides whether a mutation succeeds.
 - **Development.** Failing behavioral tests preceded missing functionality in separate Red and Green commits. Passing regression tests were retained without forcing failures. PostgreSQL contention tests use independent connections and lock evidence. This is a local assessment application. No sustained-load or production deployment claims are made.
 

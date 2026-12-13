@@ -29,16 +29,23 @@ Stop both servers with Ctrl+C in their terminals. Use `docker compose -f compose
 
 ## Verification
 
+The [test report](docs/TEST-REPORT.md) records the Windows clean installation and its limitations. These commands use the local test fixture. The [GitHub Actions workflow](.github/workflows/checks.yml) has not been verified on a hosted runner.
+
 ```powershell
 docker compose -p incubyte-registration-test -f compose.test.yaml up -d --wait
 $env:DATABASE_URL = 'postgresql://kata_test:local_test_only@127.0.0.1:55432/kata_test'
 .\.venv\Scripts\python -m alembic upgrade head
+.\.venv\Scripts\python -m alembic check
 .\.venv\Scripts\python -m pytest -q
+docker compose -p incubyte-registration-test -f compose.test.yaml down
 npm --prefix frontend test
 npm --prefix frontend run typecheck
 npm --prefix frontend run lint
 npm --prefix frontend run build
+.\.venv\Scripts\python e2e.py --browser chrome
 ```
+
+The last command requires installed Chrome and Docker. It starts an isolated temporary database and its own servers on ports 18000 and 15173. See the [README](README.md) for alternative setup commands.
 
 ## Visual assets
 
